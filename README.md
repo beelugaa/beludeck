@@ -1,9 +1,16 @@
-<p align="center"><img src="public/icon-192.png" width="96" alt="Logo de Belu'Deck"></p>
-<h1 align="center">Belu'Deck</h1>
-<p align="center"><b>Transforme ton téléphone ou ta tablette en console de boutons pour ton PC.</b><br>Gratuit, en français, par le Wi-Fi. Rien à acheter, rien à installer sur le téléphone.</p>
-<p align="center"><a href="https://github.com/beelugaa/beludeck/releases/latest/download/BeluDeck-Installateur.exe"><b>⬇ Télécharger pour Windows</b></a></p>
+<p align="center"><img src="docs/presentation.png" alt="Belu'Deck : le deck sur une tablette et un téléphone, avec les boutons Spotify, Discord, Medal et YouTube"></p>
 
-![Le deck sur une tablette](docs/tablette.png)
+<p align="center"><b>Ton téléphone ou ta tablette devient une console de boutons pour ton PC.</b><br>Gratuit, en français, par le Wi-Fi. Rien à acheter, rien à installer sur le téléphone.</p>
+
+<h3 align="center"><a href="https://github.com/beelugaa/beludeck/releases/latest/download/BeluDeck-Installateur.exe">Télécharger pour Windows</a></h3>
+
+![Relié à Spotify, Discord, YouTube, Twitch, Kick, OBS et Medal](docs/applis.png)
+
+![Les paroles suivent ta musique, avec tes playlists à côté](docs/paroles.png)
+
+![Le salon vocal Discord, avec le volume de chacun](docs/vocal.png)
+
+![L'éditeur sur le PC : tu bouges un bouton, la tablette suit en direct](docs/editeur.png)
 
 ## **Ce que tu peux faire**
 
@@ -16,24 +23,6 @@
 - **Windows :** ouvrir ou fermer une appli, volume par appli, raccourcis clavier, verrouillage, processeur et carte graphique en direct.
 
 Et aussi des dossiers, plusieurs pages, des presets et des suites d'actions.
-
-## **En images**
-
-**Les paroles défilent avec la musique**
-
-![Les paroles en direct](docs/paroles.png)
-
-**Le salon vocal Discord, avec le volume de chacun**
-
-![Le salon vocal](docs/vocal.png)
-
-**Tout se prépare sur le PC, et l'appareil se met à jour en direct**
-
-![L'éditeur sur le PC](docs/editeur.png)
-
-**Tu n'actives que les applis que tu utilises**
-
-<img src="docs/extensions.png" width="560" alt="La liste des extensions">
 
 ## **Installer**
 
