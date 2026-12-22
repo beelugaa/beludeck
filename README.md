@@ -1,12 +1,16 @@
+<p align="right"><b>Français</b> | <a href="README.en.md">English</a></p>
+
 <p align="center"><img src="docs/presentation.png" alt="Belu'Deck : le deck sur une tablette et un téléphone, avec les boutons Spotify, Discord, Medal et YouTube"></p>
 
-<p align="center"><b>Ton téléphone ou ta tablette devient une console de boutons pour ton PC.</b><br>Gratuit, en français, par le Wi-Fi. Rien à acheter, rien à installer sur le téléphone.</p>
+<p align="center"><b>Ton téléphone ou ta tablette devient une console de boutons pour ton PC.</b><br>Gratuit, en français et en anglais, par le Wi-Fi. Rien à acheter, rien à installer sur le téléphone.</p>
 
 <h3 align="center"><a href="https://github.com/beelugaa/beludeck/releases/latest/download/BeluDeck-Installateur.exe">Télécharger pour Windows</a></h3>
 
 ![Relié à Spotify, Discord, YouTube, Twitch, Kick, OBS et Medal](docs/applis.png)
 
 ![Les paroles suivent ta musique, avec tes playlists à côté](docs/musique.png)
+
+![Un deck à ton style : ta photo ou tes couleurs en fond](docs/style.png)
 
 ![Le salon vocal Discord, avec le volume de chacun](docs/discord.png)
 
@@ -22,7 +26,7 @@
 - **Table de sons :** tes sons en un appui, même dans le vocal.
 - **Windows :** ouvrir ou fermer une appli, volume par appli, raccourcis clavier, verrouillage, processeur et carte graphique en direct.
 
-Et aussi des dossiers, plusieurs pages, des presets et des suites d'actions.
+Et aussi des dossiers, plusieurs pages, des presets, des suites d'actions, et le fond de ton choix : une couleur, un dégradé ou ta photo.
 
 ## **Installer**
 

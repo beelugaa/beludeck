@@ -1,3 +1,4 @@
+import { LOCALE } from './i18n.js';
 import { ICONS } from './icons.js';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const image = (src, cls) => { const i = el('img', cls); i.src = src; i.alt = ''; i.draggable = false; return i; };
@@ -48,7 +49,7 @@ export function setLight(k, l = {}, art = '') {
     k.swapped = want;
   }
 }
-const hour = () => new Date().toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
+const hour = () => new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 export function tick(root) { root.querySelectorAll('.big-text').forEach((b) => { if ('clock' in b.dataset) b.textContent = hour(); else if (b.dataset.end) b.textContent = clockText(Math.max(0, Math.round((b.dataset.end - Date.now()) / 1000))); }); }
 
 // Apparence partagée. rows : largeur disponible, renvoie la taille d'une touche normale.

@@ -1,6 +1,7 @@
 import { keycap, setLight, glyph, tick, clockText, dress, segments, LOOKS, SIZES } from './keycap.js';
 import { layout, settle, keepPlaces, resize, setCells, ruler, isPage, keys, pages, turnTo, withBack } from './layout.js';
-import { cover, fillNow, progress, position as positionOf, isWide } from './parts.js';
+import { cover, fillNow, progress, position as positionOf, isWide, fond } from './parts.js';
+import { EN } from './i18n.js';
 import { timing, joined } from './karaoke.js';
 import { askLogin, logout, forgetIfAsked, standalone } from './login.js';
 import { makeHub } from './hub.js';
@@ -188,10 +189,11 @@ async function connect() {
   s.onopen = () => { lastScreen = ''; retry = 0; clearTimeout(offTimer); offTimer = 0; online(true); fit(); };
   s.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.t === 'layout') { if (version !== null && version !== m.version) return location.reload(); version = m.version; offerInstall(); buttons = m.buttons; look = m.look; drawLooks(); hub.setExt(m.ext); remoteOn = m.remote; $('openPad').hidden = !remoteOn; if (!remoteOn && $('pad').open) $('pad').close(); draw(); }
+    if (m.t === 'layout') { if (version !== null && version !== m.version) return location.reload(); version = m.version; offerInstall(); buttons = m.buttons; look = m.look; fond(document.querySelector('.fond'), look, document.documentElement); drawLooks(); hub.setExt(m.ext); remoteOn = m.remote; $('openPad').hidden = !remoteOn; if (!remoteOn && $('pad').open) $('pad').close(); draw(); }
     if (m.t === 'state') { st = m; seenAt = Date.now(); paint(); follow(); hub.song(songKey()); hub.video(m.video); }
     if (['voice', 'obs', 'sounds', 'twitch', 'chat', 'library', 'loved', 'tracks', 'videovol', 'kick'].includes(m.t)) hub.got(m);
     if (m.t === 'windows' && guest) { Object.assign(guest, m); draw(); }
+    if (m.t === 'langue') return location.reload();
     if (m.t === 'lyrics') gotLyrics(m); if (m.t === 'parolesneuves') { song = { key: null, lines: [], synced: false }; wantLyrics(); }
     if (m.t === 'mixer') drawMixer(m.apps);
     if (m.t === 'ring') { const k = grid.querySelector(`[data-id="${CSS.escape(m.id)}"]`); k?.classList.add('ring'); setTimeout(() => k?.classList.remove('ring'), 4200); navigator.vibrate?.([200, 100, 200, 100, 400]); toast(`Terminé : ${m.label || 'minuteur'}`); }
@@ -258,7 +260,7 @@ function gotLyrics(m) {
   }));
   roll.scrollTop = 0; tune.hidden = !song.synced; drawTune(); followLyrics(true);
 }
-function drawTune() { tune.querySelector('span').textContent = prefs.tune ? `${prefs.tune > 0 ? '+' : ''}${String(prefs.tune).replace('.', ',')} s` : 'Calage'; }
+function drawTune() { tune.querySelector('span').textContent = prefs.tune ? `${prefs.tune > 0 ? '+' : ''}${(EN ? String(prefs.tune) : String(prefs.tune).replace('.', ','))} s` : 'Calage'; }
 tune.querySelectorAll('button').forEach((b) => { b.onclick = () => { prefs.tune = Math.max(-5, Math.min(5, prefs.tune + Number(b.dataset.tune))); keep(); drawTune(); followLyrics(true); }; });
 // Faire défiler à la main laisse lire quelques secondes, puis ça reprend
 for (const ev of ['touchmove', 'wheel']) roll.addEventListener(ev, () => { freeUntil = Date.now() + 4000; }, { passive: true });

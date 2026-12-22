@@ -15,7 +15,7 @@ import { Gpu, parseGpu } from '../lib/gpu.js';
 import { DiscordLink } from '../lib/discord.js';
 import { WebSocket, WebSocketServer } from 'ws';
 import { createDeck } from '../server.js';
-import { cleanButtons, defaultButtons, upgrade, Store } from '../lib/store.js';
+import { cleanButtons, defaultButtons, upgrade, Store, cleanLook } from '../lib/store.js';
 import { parseState, lights } from '../lib/actions.js';
 
 // Le deck de Beluga, d'avant les extensions
@@ -588,4 +588,16 @@ test('Kick : connexion, retour refusé sans la bonne demande, live, titre, messa
   const ws = await socket(await pairPhone()), v = await ws.next('kick', (m) => m.live); assert.deepEqual([v.live.viewers, v.title, v.game, v.slug], [12, 'Mon live', 'Jeux', 'beluga']); assert.ok(!JSON.stringify(v).includes('A1'));
   ws.send('{"t":"kick","cmd":"title","title":"Neuf","game":"beamng.drive"}'); assert.equal((await ws.next('done')).text, 'Catégorie : BeamNG.drive'); assert.deepEqual(JSON.parse(seen.find((x) => x[0] === 'PATCH')[2]), { stream_title: 'Neuf', category_id: 4 }); ws.send('{"t":"kick","cmd":"say","text":" Salut "}'); assert.equal((await ws.next('done')).ok, true); assert.deepEqual(JSON.parse(seen.find((x) => x[1].includes('/chat'))[2]), { type: 'user', content: 'Salut', broadcaster_user_id: 7 });
   K.keys.expires = 0; await Promise.all([K.look(), K.look()]); assert.equal(K.keys.refresh, 'R2'); live = false; await ws.next('kick', (m) => !m.live); dead = true; K.keys.expires = 0; await K.look(); assert.ok(!K.linked); assert.match(K.error, /à nouveau/); await pcCall('DELETE', '/api/admin/kick'); assert.ok(!fs.existsSync(path.join(deck.store.dir, 'kick.json'))); ws.close();
+});
+test('anglais : tous les textes de la page sont traduits, et la langue se choisit', async (t) => {
+  const { translate, known } = await import('../public/en.js'), { EN, tr } = await import('../public/i18n.js'); assert.equal(EN, false); assert.equal(tr('Retour'), 'Retour');
+  assert.equal(translate('Étape 2 : Discord ne répond pas'), "Step 2: Discord isn't responding"); assert.equal(translate('Un texte à moi'), 'Un texte à moi'); assert.equal(translate(' Rester connecté'), ' Stay signed in');
+  const same = /^(Belu'Deck|Extensions|OAuth2|Pages|Port|Presets|Public|Redirect URIs|Version|Volume|Web API|Français|English|http.*|[\w.]+\.(com|tv)\/.*)$/;
+  for (const f of ['deck.html', 'editor.html']) { const s = fs.readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8'); for (const [, a, b] of s.matchAll(/>([^<>]*[A-Za-zÀ-ÿ]{2}[^<>]*)<|(?:aria-label|placeholder|title|alt)="([^"]+)"/g)) { const x = (a ?? b).trim(); assert.ok(same.test(x) || known(x), `${f}, à traduire dans en.js : ${x}`); } }
+  const { deck, call, pcCall, socket, pairPhone } = await setup(t); assert.match((await call('GET', '/langue.js')).text, /LANGUE = 'auto'/); const ws = await socket(await pairPhone()); await ws.next('layout');
+  await pcCall('PUT', '/api/admin/settings', { body: { lang: 'en' } }); await ws.next('langue'); assert.match((await call('GET', '/langue.js')).text, /LANGUE = 'en'/); await pcCall('PUT', '/api/admin/settings', { body: { lang: "x';" } }); assert.equal(deck.store.data.settings.lang, 'auto'); ws.close();
+});
+test('fond du deck et transparence : valeurs nettoyées, jamais un lien', async () => {
+  const l = cleanLook({ alpha: 40, bg: { kind: 'image', image: 'https://x/y.png', veil: 500, blur: -3, a: 'red' } }); assert.deepEqual([l.alpha, l.bg], [40, { kind: 'image', a: '#0b1d3a', b: '#6a1b9a', image: '', veil: 90, blur: 0 }]);
+  assert.deepEqual([cleanLook().alpha, cleanLook().bg.kind], [100, 'none']); assert.equal(cleanLook({ bg: { kind: 'image', image: 'ab12ab12ab12ab12.jpg' } }).bg.image, 'ab12ab12ab12ab12.jpg');
 });

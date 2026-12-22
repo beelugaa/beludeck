@@ -1,6 +1,7 @@
 import { ICONS } from './icons.js';
 import { keycap, iconNode, setLight, tick, dress, metrics, glyph, segments, LOOKS, SIZES } from './keycap.js';
-import { NOW, fillNow, progress, isWide, BETWEEN, HEAD, SPACE } from './parts.js';
+import { NOW, fillNow, progress, isWide, BETWEEN, HEAD, SPACE, fond } from './parts.js';
+import { EN, tr, trName } from './i18n.js';
 import { layout, settle, keepPlaces, resize, setCells, ruler, isPage, keys, pages, withBack } from './layout.js';
 import { IDEAS } from './ideas.js';
 import { EXTENSIONS, APPS, PANELS, extOf, isOff, appOf, fullLogo, usedBy, without as deckWithout } from './ext.js';
@@ -89,12 +90,12 @@ const keyName = (k) => KEYNAMES[k] ?? k;
 function insert(b) { here().push(b); sel = b.id; adding = false; change(); drawPanel(); }
 function add([, icon, color, make, label]) {
   const action = make();
-  insert({ id: uid(), label, icon: { kind: 'set', name: icon }, color, logo: extOf(action) === 'spotify' ? 'Spotify' : extOf(action) === 'obs' ? 'OBS Studio' : extOf(action) === 'twitch' ? 'Twitch' : extOf(action) === 'medal' ? 'Medal' : action.type === 'discord' ? 'Discord' : '', action, ...(action.type === 'folder' && { children: [] }) });
+  insert({ id: uid(), label: trName(label), icon: { kind: 'set', name: icon }, color, logo: extOf(action) === 'spotify' ? 'Spotify' : extOf(action) === 'obs' ? 'OBS Studio' : extOf(action) === 'twitch' ? 'Twitch' : extOf(action) === 'medal' ? 'Medal' : action.type === 'discord' ? 'Discord' : '', action, ...(action.type === 'folder' && { children: [] }) });
   if (action.type === 'turn') turned_(action);
   $('panel').querySelector('input')?.select();
 }
 /* ---------- Pages ---------- */
-const newButton = (label, icon, color, action, more) => ({ id: uid(), label, icon: { kind: 'set', name: icon }, color, logo: '', action, ...more });
+const newButton = (label, icon, color, action, more) => ({ id: uid(), label: trName(label), icon: { kind: 'set', name: icon }, color, logo: '', action, ...more });
 // « Page suivante » posé sur la dernière page : la page d'après est créée, avec son bouton retour
 function turned_(a) {
   const l = pages(cfg.buttons); if (a.to !== 'next' || trail.length > page().length || l.indexOf(page()[0] ?? null) < l.length - 1) return;
@@ -119,7 +120,7 @@ function drawBoard() {
     dropTarget(b, () => 'over', (id) => moveTo(id, t));
     return [b, h('span', { textContent: '/' })];
   }));
-  drawPages(); const board = $('board'); frame(); const hadFocus = board.contains(document.activeElement);
+  drawPages(); const board = $('board'); frame(); drawFond(); const hadFocus = board.contains(document.activeElement);
   board.replaceChildren(...cells().map((b) => {
     if (b.back) { const k = keycap(b), up = trail.slice(0, -1); k.title = 'Toujours là dans un dossier. Clique pour en sortir, ou dépose un bouton dessus pour le sortir.'; k.onclick = () => go(up); dropTarget(k, () => 'into', (id) => { drag = dragId = null; moveTo(id, up); }); return k; }
     const k = keycap(dressed(b)); k.draggable = true; k.oncontextmenu = (e) => { e.preventDefault(); sel = b.id; adding = false; drawBoard(); drawPanel(); openMenu(e, b); }; k.classList.toggle('sel', b.id === sel);
@@ -353,9 +354,29 @@ addEventListener('keydown', (e) => {
 async function setLook(change) { cfg.look = { ...cfg.look, ...change }; drawBoard(); if (!sel && !adding) drawPanel(); try { await api('PUT', 'look', change); status('Enregistré'); } catch (e) { status(e.message, true); } }
 function lookPanel() {
   return h('section', { className: 'card' }, h('h3', { textContent: 'Apparence du deck' }), h('p', { className: 'hint', textContent: 'La même sur le PC, le téléphone et la tablette.' }),
+    ...fondFields(),
     ...LOOKS.map(([key, title, options]) => h('div', { className: 'field' }, h('span', { className: 'name', textContent: title }), segments(options, cfg.look[key], (v) => setLook({ [key]: v })))),
     h('div', { className: 'field' }, check('Afficher les noms', cfg.look.names, (v) => setLook({ names: v })), check('Lueur de la pochette en fond, sur le téléphone', cfg.look.glow, (v) => setLook({ glow: v }))));
 }
+/* ---------- Fond et transparence ---------- */
+const SWATCHES = [['#0b1d3a'], ['#2a0f3d'], ['#3a0f18'], ['#0f3323'], ['#1c1c1e'], ['#1b2a6b', '#6a1b9a'], ['#ff5f6d', '#5b2a86'], ['#0f2027', '#2c7a7b'], ['#42275a', '#734b6d'], ['#f7971e', '#8e2de2']];
+// Une grande photo est réduite avant l'envoi : elle s'affiche plus vite sur la tablette
+async function shrink(file) {
+  const p = await createImageBitmap(file).catch(() => null); if (!p) throw new Error('Image non reconnue : utilise un PNG, JPG, WebP ou GIF');
+  const r = Math.min(1, 2400 / Math.max(p.width, p.height)), c = document.createElement('canvas'); c.width = Math.round(p.width * r); c.height = Math.round(p.height * r); const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(p, 0, 0, c.width, c.height);
+  for (const q of [.86, .7, .5]) { const b = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', q)); if (b.size < 2.8e6) return b; } throw new Error('Fichier trop lourd');
+}
+function fondFields() {
+  const bg = cfg.look.bg ?? { kind: 'none', a: '#0b1d3a', b: '#6a1b9a', image: '', veil: 30, blur: 0 }, setBg = (x) => setLook({ bg: { ...cfg.look.bg, ...x } });
+  const range = (title, value, max, make) => { const i = h('input', { type: 'range', min: 0, max, value, oninput: () => { cfg.look = { ...cfg.look, ...make(+i.value) }; drawFond(); }, onchange: () => setLook(make(+i.value)) }); i.setAttribute('aria-label', title); return h('div', { className: 'field' }, h('span', { className: 'name', textContent: title }), i); };
+  const pick = (key, title) => { const i = h('input', { type: 'color', value: bg[key], oninput: () => { cfg.look = { ...cfg.look, bg: { ...cfg.look.bg, [key]: i.value } }; drawFond(); }, onchange: () => setBg({ [key]: i.value }) }); i.setAttribute('aria-label', title); return i; };
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true, onchange: async () => { if (!file.files[0]) return; try { status('Enregistrement…'); setBg({ kind: 'image', image: (await api('POST', 'icon', await shrink(file.files[0]))).name }); } catch (e) { status(''); toast(e.message); } } });
+  const two = bg.kind === 'two', out = [h('div', { className: 'field' }, h('span', { className: 'name', textContent: 'Fond' }), segments([['none', 'Noir'], ['color', 'Couleur'], ['two', 'Dégradé'], ['image', 'Image']], bg.kind, (v) => { if (v === 'image' && !bg.image) file.click(); else setBg({ kind: v }); }), file)];
+  if (two || bg.kind === 'color') out.push(h('div', { className: 'field swatches' }, pick('a', 'Couleur du fond'), two ? pick('b', 'Deuxième couleur') : null, ...SWATCHES.filter((s) => (s.length === 2) === two).map(([a, b]) => { const x = h('button', { type: 'button', onclick: () => setBg({ a, ...(b && { b }) }) }); x.style.background = b ? `linear-gradient(145deg, ${a}, ${b})` : a; x.setAttribute('aria-label', b ? `${a}, ${b}` : a); return x; })));
+  if (bg.kind === 'image') out.push(h('p', { className: 'row' }, h('button', { type: 'button', className: 'plain', textContent: "Changer d'image", onclick: () => file.click() })), range("Assombrir l'image", bg.veil, 90, (veil) => ({ bg: { ...cfg.look.bg, veil } })), range("Flou de l'image", bg.blur, 40, (blur) => ({ bg: { ...cfg.look.bg, blur } })));
+  out.push(range('Transparence des boutons', 100 - (cfg.look.alpha ?? 100), 100, (v) => ({ alpha: 100 - v }))); return out;
+}
+function drawFond() { const f = $('frame'); let n = f.querySelector(':scope > .fond'); if (!n) { n = h('div', { className: 'fond' }); n.setAttribute('aria-hidden', 'true'); } if (f.firstElementChild !== n) f.prepend(n); fond(n, cfg.look, f); }
 
 /* ---------- En direct : état des boutons, et changements faits sur le téléphone ---------- */
 let live = null, lit = {}, art = '';
@@ -401,7 +422,7 @@ function choicePanel() {
   const box = h('div', { className: 'families' }), find = h('input', { type: 'search', placeholder: 'Chercher', oninput: () => fill() }); find.setAttribute('aria-label', 'Chercher un type de bouton');
   const own = (k) => appPic(APPS[extOf(k[3]())]);
   const fill = () => {
-    const q = plain(find.value.trim()), all = kinds(), rows = FAMILIES.map(([title, list]) => [title, list.flatMap(([type, name]) => { const k = all.find((x) => x[3]().type === type); return k && plain(`${name} ${k[0]} ${title}`).includes(q) ? [[k, name, type]] : []; })]).filter(([, l]) => l.length);
+    const q = plain(find.value.trim()), all = kinds(), rows = FAMILIES.map(([title, list]) => [title, list.flatMap(([type, name]) => { const k = all.find((x) => x[3]().type === type); return k && plain(tr(name) + ' ' + tr(k[0]) + ' ' + tr(title)).includes(q) ? [[k, name, type]] : []; })]).filter(([, l]) => l.length);
     box.replaceChildren(...(rows.length ? rows.flatMap(([title, l]) => [h('h3', { textContent: title }), h('div', { className: 'tiles' }, ...l.map(([k, name, type]) => { const pic = type === 'panel' ? '' : own(k); return h('button', { type: 'button', className: `tile c-${k[2]}`, title: k[0], onclick: () => add(k) }, h('span', { className: 'chipi' }, pic ? h('img', { src: pic, alt: '' }) : iconNode({ kind: 'set', name: k[1] })), h('b', { textContent: name })); }))]) : [h('p', { className: 'hint', textContent: 'Aucun bouton avec ce mot.' })]));
   }; fill();
   return [h('button', { type: 'button', className: 'library', onclick: openIdeas }, iconNode({ kind: 'set', name: 'layout-grid' }), h('span', {}, h('b', { textContent: 'Bibliothèque' }), h('small', { textContent: 'Des boutons prêts à poser' })), iconNode({ kind: 'set', name: 'arrow-right' })), find, box];
@@ -444,7 +465,7 @@ function drawPanel() {
 /* ---------- Idées ---------- */
 const openIdeas = () => { $('ideaSearch').value = ''; fillIdeas(); $('ideas').showModal(); };
 function fillIdeas() {
-  const q = plain($('ideaSearch').value.trim()), rows = IDEAS.map(([title, list]) => [title, list.filter((x) => !isOff(x[3], cfg.settings.ext) && plain(`${x[0]} ${title}`).includes(q))]).filter(([, l]) => l.length).flatMap(([title, list]) => [h('h3', { textContent: title }), h('div', { className: 'ideas' }, ...list.map((x) => { const k = keycap(dressed({ label: x[0], icon: { kind: 'set', name: x[1] }, color: x[2], action: x[3], logo: x[4] ?? '' })); k.onclick = () => addIdea(x); k.title = `Ajouter ${x[0]}`; return k; }))]);
+  const q = plain($('ideaSearch').value.trim()), rows = IDEAS.map(([title, list]) => [title, list.filter((x) => !isOff(x[3], cfg.settings.ext) && plain(`${x[0]} ${title}`).includes(q))]).filter(([, l]) => l.length).flatMap(([title, list]) => [h('h3', { textContent: title }), h('div', { className: 'ideas' }, ...list.map((x) => { const k = keycap(dressed({ label: x[0], icon: { kind: 'set', name: x[1] }, color: x[2], action: x[3], logo: x[4] ?? '' })); k.onclick = () => addIdea(x); k.title = x[0]; return k; }))]);
   $('ideaList').replaceChildren(...(rows.length ? rows : [h('p', { className: 'hint', textContent: 'Aucun bouton avec ce mot.' })]));
 }
 $('ideaSearch').oninput = fillIdeas;
@@ -504,7 +525,7 @@ function official(id) {
 }
 const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function drawExt() {
-  const q = plain($('extSearch').value.trim()), ids = Object.keys(EXTENSIONS).filter((id) => (extTab === 'market' || cfg.settings.ext[id]) && plain(`${EXTENSIONS[id]} ${ABOUT[id][1]}`).includes(q));
+  const q = plain($('extSearch').value.trim()), ids = Object.keys(EXTENSIONS).filter((id) => (extTab === 'market' || cfg.settings.ext[id]) && plain(`${EXTENSIONS[id]} ${tr(ABOUT[id][1])}`).includes(q));
   $('extTabs').replaceChildren(segments([['mine', 'Installées'], ['market', 'Marketplace']], extTab, (v) => { extTab = v; $('extSearch').value = ''; drawExt(); }));
   $('extList').replaceChildren(...(ids.length ? ids.map(official) : [h('p', { className: 'hint', textContent: q ? 'Aucun résultat.' : "Rien d'installé. Regarde dans Marketplace." })]));
 }
@@ -606,7 +627,7 @@ $('soundFiles').onchange = () => { takeSounds([...$('soundFiles').files]); $('so
 $('sons').addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }); $('sons').addEventListener('drop', (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); takeSounds([...e.dataTransfer.files]); });
 
 /* ---------- Mises à jour ---------- */
-let up = null; const kb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(n / 1000))} Ko`);
+let up = null; const kb = (n) => (n >= 1e6 ? (EN ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e6).toFixed(1).replace('.', ',')} Mo`) : `${Math.max(1, Math.round(n / 1000))} ${EN ? 'KB' : 'Ko'}`);
 function drawUpdate() {
   const f = up?.found, b = $('update'); b.hidden = !f; if (f) b.textContent = `Version ${f.version}`; b.title = 'Télécharger la nouvelle version';
   $('verCheck').hidden = !up?.ready;
@@ -626,10 +647,11 @@ $('upGo').onclick = async () => {
 
 /* ---------- Options ---------- */
 $('openOptions').onclick = async () => {
-  const on = Object.entries(EXTENSIONS).filter(([id]) => cfg.settings.ext[id]).map(([, n]) => n); $('optExtText').textContent = on.length ? on.join(', ') : 'Aucune installée'; $('optSong').hidden = !cfg.settings.ext.spotify; $('options').showModal(); drawAccounts(); wakeExt();
+  const on = Object.entries(EXTENSIONS).filter(([id]) => cfg.settings.ext[id]).map(([, n]) => n); $('optExtText').textContent = on.length ? on.join(', ') : 'Aucune installée'; $('lang').value = cfg.settings.lang ?? 'auto'; $('optSong').hidden = !cfg.settings.ext.spotify; $('options').showModal(); drawAccounts(); wakeExt();
   try { const x = (await api('GET', 'devices')).devices.find((y) => !y.pc); $('optDevices').textContent = x ? nameOf(x) : 'Aucun pour le moment'; } catch { /* sans détail */ }
 };
 $('closeOptions').onclick = () => $('options').close(); $('optPair').onclick = () => { $('options').close(); $('link').click(); };
+$('lang').onchange = async () => { try { await api('PUT', 'settings', { lang: $('lang').value }); location.reload(); } catch (e) { toast(e.message); } };
 $('remote').onchange = async () => { try { cfg.settings = (await api('PUT', 'settings', { remote: $('remote').checked })).settings; } catch (e) { $('remote').checked = !$('remote').checked; toast(e.message); } };
 $('export').onclick = () => { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ streamDeck: 1, buttons: cfg.buttons }, null, 2)], { type: 'application/json' })), download: 'mon-deck.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 $('import').onclick = () => $('importFile').click();

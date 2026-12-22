@@ -1,6 +1,7 @@
 // Place des boutons, calculée pareil sur le PC, le téléphone et le serveur.
 // La grille est en demi-cases : un bouton normal en prend 2 sur 2. Les places sont gardées
 // par nombre de boutons par ligne (pos[4] = à 4 par ligne), donc chaque sens a son rangement.
+import { tr } from './i18n.js';
 export const SPAN = { small: [1, 1], normal: [2, 2], wide: [4, 2], big: [4, 4] };
 export const MAX_ROW = 120;
 const span = (b) => SPAN[b.size] ?? SPAN.normal;
@@ -14,7 +15,7 @@ function board(W) {
   };
 }
 // Dans un dossier, la première case est toujours « Retour ». Ce bouton n'est pas enregistré : il est ajouté à l'affichage.
-export const BACK = { id: 'retour', back: true, label: 'Retour', icon: { kind: 'set', name: 'chevron-left' }, color: 'creme', size: 'normal', logo: '', action: { type: 'back' } };
+export const BACK = { id: 'retour', back: true, label: tr('Retour'), icon: { kind: 'set', name: 'chevron-left' }, color: 'creme', size: 'normal', logo: '', action: { type: 'back' } };
 export const withBack = (list, inside) => (inside ? [BACK, ...list] : list);
 const stepOf = (b) => (b.size === 'small' ? 1 : 2);
 function firstFree(g, b, W, from) { const s = stepOf(b); for (let r = from + (s === 2 ? from % 2 : 0); ; r += s) for (let c = 0; c + span(b)[0] <= W; c += s) if (g.free(b, [c, r])) return [c, r]; }

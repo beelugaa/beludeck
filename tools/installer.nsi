@@ -17,13 +17,18 @@ VIAddVersionKey /LANG=1036 "LegalCopyright" "Beluga"
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\BeluDeck.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Ouvrir Belu'Deck"
+!define MUI_FINISHPAGE_RUN_TEXT "$(OUVRIR)"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "French"
+!insertmacro MUI_LANGUAGE "English"
+LangString OUVRIR ${LANG_FRENCH} "Ouvrir Belu'Deck"
+LangString OUVRIR ${LANG_ENGLISH} "Open Belu'Deck"
+LangString EFFACER ${LANG_FRENCH} "Effacer aussi tes boutons, tes réglages et ton compte ?"
+LangString EFFACER ${LANG_ENGLISH} "Also delete your buttons, settings and account?"
 
 ; Ferme Belu'Deck s'il tourne, sinon ses fichiers sont bloques
 !macro Quitter
@@ -60,7 +65,7 @@ Section "Uninstall"
   Delete "$DESKTOP\BeluDeck.lnk"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "be.beluga.streamdeck"
   DeleteRegKey HKCU "${KEY}"
-  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Effacer aussi tes boutons, tes réglages et ton compte ?" /SD IDNO IDNO fin
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(EFFACER)" /SD IDNO IDNO fin
   RMDir /r "$APPDATA\BeluDeck"
   fin:
 SectionEnd

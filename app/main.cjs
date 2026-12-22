@@ -11,6 +11,12 @@ const ICON = path.join(CODE, 'public', process.platform === 'win32' ? 'app.ico' 
 // Les premières installations s'appelaient « Stream Deck » : elles gardent leur dossier, donc leur connexion
 const OLD = path.join(app.getPath('appData'), 'Stream Deck');
 if (app.isPackaged && path.basename(process.execPath) === 'Stream Deck.exe' && fs.existsSync(OLD)) app.setPath('userData', OLD);
+// Menu et messages dans la langue choisie dans Paramètres, sinon celle de Windows
+let tr = (x) => x;
+async function speak() {
+  let lang = 'auto'; try { lang = JSON.parse(fs.readFileSync(path.join(dataDir(), 'config.json'), 'utf8')).settings.lang ?? 'auto'; } catch { /* premier démarrage */ }
+  const english = lang === 'en' || (lang !== 'fr' && !/^fr/i.test(app.getLocale())); if (english) try { tr = (await import(pathToFileURL(path.join(CODE, 'public', 'en.js')).href)).translate; } catch { /* reste en français */ } return english;
+}
 let win = null, tray = null, deck = null, quitting = false;
 
 // Les données restent dans le dossier « stream deck » s'il est là, sinon avec les données de Windows
@@ -49,9 +55,9 @@ async function leave() {
   win?.loadURL(EDITOR);
 }
 function menu() {
-  const items = [{ label: "Ouvrir Belu'Deck", click: show }];
-  if (process.platform === 'win32') items.push({ label: 'Mettre un raccourci sur le Bureau', click: () => shell.writeShortcutLink(path.join(app.getPath('desktop'), 'BeluDeck.lnk'), { target: process.execPath, icon: ICON, iconIndex: 0, description: "Belu'Deck" }) });
-  items.push({ type: 'separator' }, { label: 'Quitter', click: () => app.quit() });
+  const items = [{ label: tr("Ouvrir Belu'Deck"), click: show }];
+  if (process.platform === 'win32') items.push({ label: tr('Mettre un raccourci sur le Bureau'), click: () => shell.writeShortcutLink(path.join(app.getPath('desktop'), 'BeluDeck.lnk'), { target: process.execPath, icon: ICON, iconIndex: 0, description: "Belu'Deck" }) });
+  items.push({ type: 'separator' }, { label: tr('Quitter') === 'Leave' ? 'Quit' : 'Quitter', click: () => app.quit() });
   return Menu.buildFromTemplate(items);
 }
 // Mise à jour : quand version.txt change, l'appli se relance toute seule sur les nouveaux fichiers
@@ -88,8 +94,9 @@ async function screens() {
 async function start() {
   app.setAppUserModelId('be.beluga.streamdeck');
   Menu.setApplicationMenu(null);
+  const english = await speak();
   const { createDeck } = await import(pathToFileURL(path.join(CODE, 'server.js')).href);
-  deck = createDeck({ dataDir: dataDir(), player: require('./player.cjs')(), screens, startup: app.isPackaged ? startup : null });
+  deck = createDeck({ english, dataDir: dataDir(), player: require('./player.cjs')(), screens, startup: app.isPackaged ? startup : null });
   await new Promise((ok, no) => { deck.server.once('error', no); deck.server.listen(PORT, '0.0.0.0', ok); });
   deck.win.run('ping', [], 30000).then(() => deck.findLogos(), (e) => console.error(e.message));
   watchUpdates();
@@ -106,7 +113,7 @@ else {
   app.on('window-all-closed', () => {});
   app.whenReady().then(start).catch((e) => {
     if (e.code !== 'EADDRINUSE' && undoUpdate()) { app.relaunch(); app.exit(0); return; }
-    dialog.showErrorBox("Belu'Deck", e.code === 'EADDRINUSE' ? "L'ancienne version tourne encore. Ferme sa fenêtre noire, puis relance Belu'Deck." : `Belu'Deck n'a pas pu démarrer : ${e.message}`);
+    dialog.showErrorBox("Belu'Deck", tr(e.code === 'EADDRINUSE' ? "L'ancienne version tourne encore. Ferme sa fenêtre noire, puis relance Belu'Deck." : `Belu'Deck n'a pas pu démarrer : ${e.message}`));
     app.exit(1);
   });
 }

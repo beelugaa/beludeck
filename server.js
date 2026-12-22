@@ -15,6 +15,7 @@ import { SpotifyLink } from './lib/spotify.js';
 import { TwitchLink } from './lib/twitch.js';
 import { KickLink } from './lib/kick.js';
 import { Lyrics } from './lib/lyrics.js';
+import { translate } from './public/en.js';
 import { Gpu } from './lib/gpu.js';
 import { ObsLink } from './lib/obs.js';
 import { DiscordLink, REDIRECT } from './lib/discord.js';
@@ -46,8 +47,8 @@ function imageType(buf) {
   return null;
 }
 
-export function createDeck({ dataDir = path.join(ROOT, 'data'), win = new WindowsBridge(), slowWin = new WindowsBridge(), startup = null, discord: discordOptions = {}, obs: obsOptions = {}, spotify: spotifyOptions = {}, twitch: twitchOptions = {}, kick: kickOptions = {}, player = null, screens = async () => [], gpu = new Gpu(), lyrics = new Lyrics(), updater = new Updater({ root: ROOT }), webFetch, pollMs = 1000 } = {}) {
-  const store = new Store(dataDir);
+export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'), win = new WindowsBridge(), slowWin = new WindowsBridge(), startup = null, discord: discordOptions = {}, obs: obsOptions = {}, spotify: spotifyOptions = {}, twitch: twitchOptions = {}, kick: kickOptions = {}, player = null, screens = async () => [], gpu = new Gpu(), lyrics = new Lyrics(), updater = new Updater({ root: ROOT }), webFetch, pollMs = 1000 } = {}) {
+  const store = new Store(dataDir, english ? translate : undefined);
 
   // ----- Connexion : 5 erreurs de suite depuis un appareil = 30 s d'attente -----
   const tries = new Map();
@@ -376,7 +377,7 @@ export function createDeck({ dataDir = path.join(ROOT, 'data'), win = new Window
       lyrics.set({ title, artist }, text); all({ t: 'parolesneuves' }); return { ok: true };
     },
     'PUT look': async (req) => { const look = store.setLook(await json(req)); all(layout()); return { look }; },
-    'PUT settings': async (req) => { const d = await json(req), was = store.data.settings; store.data.settings = cleanSettings({ ...was, ...d, ext: { ...was.ext, ...Object(d.ext) } }); store.save(); wake(); all(layout()); if (ext().obs) all(obsView()); if (ext().discord) all(voiceView()); if (ext().sounds) all(soundsView()); if (ext().twitch) all(twitchView()); if (ext().kick) all(kickView()); refresh(true); return { settings: store.data.settings }; },
+    'PUT settings': async (req) => { const d = await json(req), was = store.data.settings; store.data.settings = cleanSettings({ ...was, ...d, ext: { ...was.ext, ...Object(d.ext) } }); store.save(); wake(); all(layout()); if (store.data.settings.lang !== was.lang) all({ t: 'langue' }); if (ext().obs) all(obsView()); if (ext().discord) all(voiceView()); if (ext().sounds) all(soundsView()); if (ext().twitch) all(twitchView()); if (ext().kick) all(kickView()); refresh(true); return { settings: store.data.settings }; },
     'GET discord': async () => ({ ...discord.status, redirect: REDIRECT }),
     'POST discord': async (req) => { const d = await json(req); try { await discord.link(String(d.id ?? '').trim(), String(d.secret ?? '').trim()); } catch (e) { throw oops(400, e.message); } return discord.status; },
     'DELETE discord': async () => { discord.unlink(); return discord.status; },
@@ -447,9 +448,10 @@ export function createDeck({ dataDir = path.join(ROOT, 'data'), win = new Window
     if ((p === '/spotify' || p === '/kick') && req.method === 'GET') {
       if (!isLocal(req)) throw oops(403, 'Refusé'); let title = "C'est relié", text = "Tu peux fermer cette page et revenir sur Belu'Deck.";
       try { await (p === '/kick' ? kick : spotify).finish(url.searchParams); } catch (e) { title = "Ça n'a pas marché"; text = e.message; }
+      const en = store.data.settings.lang === 'en' || (store.data.settings.lang === 'auto' && !/^fr\b/i.test(req.headers['accept-language'] ?? 'fr')); if (en) { title = translate(title); text = translate(text); }
       const safe = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
-      return res.end(`<!doctype html><html lang="fr"><meta charset="utf-8"><title>Belu'Deck</title><link rel="stylesheet" href="/keys.css"><body style="display:grid;place-content:center;min-height:100vh;text-align:center"><img src="/logo.png" alt="" style="height:64px;margin:auto"><h1 style="margin:20px 0 6px">${safe(title)}</h1><p style="margin:0;color:var(--doux)">${safe(text)}</p>`);
+      return res.end(`<!doctype html><html lang="${en ? 'en' : 'fr'}"><meta charset="utf-8"><title>Belu'Deck</title><link rel="stylesheet" href="/keys.css"><body style="display:grid;place-content:center;min-height:100vh;text-align:center"><img src="/logo.png" alt="" style="height:64px;margin:auto"><h1 style="margin:20px 0 6px">${safe(title)}</h1><p style="margin:0;color:var(--doux)">${safe(text)}</p>`);
     }
     if (p.startsWith('/api/admin/')) {
       if (!isLocal(req)) throw oops(403, "L'éditeur s'ouvre uniquement sur le PC");
@@ -468,6 +470,11 @@ export function createDeck({ dataDir = path.join(ROOT, 'data'), win = new Window
       const name = p.slice(8);
       if (!allowed(req) || !/^[a-f0-9]{16}\.(png|jpg|webp|gif)$/.test(name)) throw oops(404, 'Introuvable');
       return file(res, path.join(store.icons, name), 'private, max-age=31536000, immutable');
+    }
+    // Langue choisie sur le PC, lue par la page avant tout le reste. Elle cache la page le temps de traduire.
+    if (p === '/langue.js') {
+      res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-store' });
+      return res.end(`globalThis.LANGUE = '${store.data.settings.lang}';\nif (LANGUE === 'en' || (LANGUE !== 'fr' && !/^fr\\b/i.test(navigator.language || 'fr'))) { document.documentElement.lang = 'en'; document.documentElement.className = 'attend'; setTimeout(function () { document.documentElement.classList.remove('attend'); }, 2500); }\n`);
     }
     const rel = PAGES[p] ? '/' + PAGES[p] : p;
     if (EDITOR_FILES.has(rel) && !isLocal(req)) throw oops(403, "L'éditeur s'ouvre uniquement sur le PC, à l'adresse http://localhost");

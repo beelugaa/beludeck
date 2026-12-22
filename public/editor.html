@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<script src="/langue.js"></script>
 <title>Belu'Deck</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/icon-192.png">
@@ -153,6 +154,7 @@
   <h3>Général</h3>
   <div class="set">
     <label id="startupBox" hidden><span><b>Démarrer avec Windows</b></span><input type="checkbox" role="switch" id="startup"></label>
+    <label><span><b>Langue</b></span><select id="lang"><option value="auto">Comme l'appareil</option><option value="fr">Français</option><option value="en">English</option></select></label>
     <label><span><b>Téléphone comme souris et clavier</b><small>Un appareil connecté peut alors tout faire sur le PC.</small></span><input type="checkbox" role="switch" id="remote"></label>
   </div>
   <h3 id="accTitle">Comptes connectés</h3>
@@ -188,6 +190,7 @@
   <ul id="appList"></ul>
   <button type="button" class="plain" id="closeApps">Annuler</button>
 </dialog>
+<script type="module" src="/i18n.js"></script>
 <script type="module" src="/editor.js"></script>
 </body>
 </html>

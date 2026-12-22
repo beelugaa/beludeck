@@ -1,4 +1,5 @@
 // Écrans des extensions sur le téléphone : musique, salon vocal, Twitch, sons, OBS.
+import { tr } from './i18n.js';
 import { glyph, clockText, segments } from './keycap.js';
 import { EXTENSIONS, PANELS } from './ext.js';
 const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
@@ -31,7 +32,7 @@ export function makeHub({ dialog, send, slider, toast }) {
     const ids = new Set(v.members.map((m) => m.id)); for (const [id, r] of rows) if (!ids.has(id)) { r.remove(); rows.delete(id); }
     v.members.forEach((m, i) => {
       let r = rows.get(m.id); if (!r) { r = person(m); rows.set(m.id, r); } r.m = m; if (people.children[i] !== r) people.insertBefore(r, people.children[i] ?? null);
-      r.classList.toggle('talk', m.talk); r.children[1].textContent = m.me ? `${m.name} (toi)` : m.name;
+      r.classList.toggle('talk', m.talk); r.children[1].textContent = m.me ? tr(`${m.name} (toi)`) : m.name;
       const face = `${m.avatar}|${m.name}`; if (r.face !== face) { r.face = face; const f = r.firstChild; f.replaceChildren(m.name.trim()[0]?.toUpperCase() ?? '?'); if (m.avatar) { const p = el('img'); p.alt = ''; p.referrerPolicy = 'no-referrer'; p.onerror = () => p.remove(); p.src = `https://cdn.discordapp.com/avatars/${m.id}/${m.avatar}.png?size=80`; f.append(p); } }
       const marks = `${m.mic}${m.ear}`; if (r.marks !== marks) { r.marks = marks; r.children[2].replaceChildren(...(m.mic ? [] : [glyph('mic-off')]), ...(m.ear ? [] : [glyph('headphone-off')])); }
       if (r.ctl) { r.ctl.set(m.volume / 200); r.bar.classList.toggle('off', m.muted); r.mute.classList.toggle('on', m.muted); r.mute.setAttribute('aria-label', m.muted ? `Remettre le son de ${m.name}` : `Couper ${m.name}, pour toi`); swap(r.mute, m.muted ? 'volume-x' : 'volume-2'); }

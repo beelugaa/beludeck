@@ -1,3 +1,4 @@
+import { trName, tr } from './i18n.js';
 // Boutons prêts à l'emploi : [nom, icône, couleur, action, logo, action en appui long]
 const key = (...keys) => ({ type: 'hotkey', keys });
 const spotify = (cmd) => ({ type: 'media', target: 'spotify', cmd });
@@ -99,3 +100,4 @@ export const IDEAS = [
     ['Redémarrer', 'refresh-cw', 'moutarde', { type: 'power', cmd: 'restart' }], ['Éteindre', 'power', 'corail', { type: 'power', cmd: 'shutdown' }],
   ]],
 ];
+for (const g of IDEAS) { g[0] = tr(g[0]); for (const x of g[1]) x[0] = trName(x[0]); }
