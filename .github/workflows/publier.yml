@@ -1,0 +1,31 @@
+# Publie une version en un clic : onglet Actions, « Publier la version », Run workflow.
+# Le numéro vient de version.txt et le texte de NOUVEAUTES.md.
+name: Publier la version
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Electron pour Windows, vérifié avec son empreinte officielle
+        run: |
+          V=45.8.2
+          curl -sSfL -o electron.zip "https://github.com/electron/electron/releases/download/v$V/electron-v$V-win32-x64.zip"
+          echo "995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3  electron.zip" | sha256sum -c
+          unzip -q electron.zip -d "$RUNNER_TEMP/electron"
+          sudo apt-get update -q && sudo apt-get install -y -q nsis
+      - run: node tools/installer.mjs "$RUNNER_TEMP/electron"
+      - run: npm run release
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(tr -d '[:space:]' < version.txt)
+          gh release create "v$V" dist/BeluDeck-Installateur.exe dist/mise-a-jour.json.gz --target "$GITHUB_SHA" --title "Belu'Deck $V" --notes-file NOUVEAUTES.md
