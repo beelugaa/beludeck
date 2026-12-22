@@ -1,0 +1,78 @@
+<p align="center"><img src="public/icon-192.png" width="96" alt="Logo de Belu'Deck"></p>
+<h1 align="center">Belu'Deck</h1>
+<p align="center"><b>Transforme ton téléphone ou ta tablette en console de boutons pour ton PC.</b><br>Gratuit, en français, par le Wi-Fi. Rien à acheter, rien à installer sur le téléphone.</p>
+<p align="center"><a href="https://github.com/beelugaa/beludeck/releases/latest/download/BeluDeck-Installateur.exe"><b>⬇ Télécharger pour Windows</b></a></p>
+
+![Le deck sur une tablette](docs/tablette.png)
+
+## **Ce que tu peux faire**
+
+- **Discord :** couper ton micro ou ton casque, quitter le vocal, partager ton écran, régler le volume de chaque pote.
+- **Spotify :** lecture, volume, likes, playlists, file d'attente et paroles en direct.
+- **YouTube :** pause, avance, vidéo suivante et recherche.
+- **OBS, Twitch et Kick :** lancer le live, changer de scène, lire le chat, changer le titre.
+- **Medal :** garder tes meilleurs moments de jeu.
+- **Table de sons :** tes sons en un appui, même dans le vocal.
+- **Windows :** ouvrir ou fermer une appli, volume par appli, raccourcis clavier, verrouillage, processeur et carte graphique en direct.
+
+Et aussi des dossiers, plusieurs pages, des presets et des suites d'actions.
+
+## **En images**
+
+**Les paroles défilent avec la musique**
+
+![Les paroles en direct](docs/paroles.png)
+
+**Le salon vocal Discord, avec le volume de chacun**
+
+![Le salon vocal](docs/vocal.png)
+
+**Tout se prépare sur le PC, et l'appareil se met à jour en direct**
+
+![L'éditeur sur le PC](docs/editeur.png)
+
+**Tu n'actives que les applis que tu utilises**
+
+<img src="docs/extensions.png" width="560" alt="La liste des extensions">
+
+## **Installer**
+
+1. Télécharge **[BeluDeck-Installateur.exe](https://github.com/beelugaa/beludeck/releases/latest/download/BeluDeck-Installateur.exe)** et ouvre-le.
+2. Si Windows affiche « Windows a protégé votre ordinateur », c'est parce que l'installateur n'est pas signé (une signature coûte cher). Clique sur **Informations complémentaires**, puis **Exécuter quand même**. Ne le fais que si tu l'as téléchargé sur cette page.
+3. Crée ton compte dans Belu'Deck. Il reste sur ton PC.
+4. Si Windows demande une autorisation réseau, accepte pour les réseaux **privés**.
+5. Clique sur **Connecter un appareil** et scanne le QR code avec ton téléphone ou ta tablette.
+
+**Il te faut** Windows 10 ou 11 (64 bits), et un iPhone, un iPad ou un appareil Android sur le même Wi-Fi.
+
+Les nouvelles versions s'installent avec le bouton vert dans l'appli, et tes boutons sont gardés.
+
+## **Relier tes applis**
+
+Dans **Extensions**, installe une appli : Belu'Deck te guide pour la relier. Spotify, Twitch et Kick demandent de créer une petite application gratuite sur leur site, et les étapes sont affichées. Relier Spotify demande un compte Premium.
+
+Le reste est dans le [guide complet](LISEZMOI.md), avec les solutions aux problèmes courants.
+
+## **Vie privée et sécurité**
+
+- Tes boutons, ton compte et tes connexions restent sur ton PC.
+- Quand tu ouvres les paroles, le titre, l'artiste, l'album et la durée partent vers [LRCLIB](https://lrclib.net), puis [LRCMux](https://lrcmux.dev) si besoin.
+- La liaison avec le téléphone n'est pas chiffrée : reste sur ton Wi-Fi, choisis un mot de passe que tu n'utilises nulle part ailleurs, et n'ouvre pas le port 4747 sur ta box.
+
+## **Pour les développeurs**
+
+Il faut Node.js 18 ou plus.
+
+```
+npm install
+npm start              # le deck, sans la fenêtre Windows
+npm test               # les tests
+npm run release        # le fichier du bouton vert
+npm run installateur -- chemin/vers/electron-win32-x64
+```
+
+Un problème ou une idée ? Ouvre une [issue](https://github.com/beelugaa/beludeck/issues).
+
+---
+
+Fait par **Beluga**. Belu'Deck n'est lié ni à Discord, Spotify, YouTube, Twitch, Kick, OBS ou Medal, ni à Elgato. Leurs noms et logos leur appartiennent.

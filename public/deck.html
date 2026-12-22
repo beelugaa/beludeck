@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Belu'Deck</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Belu'Deck">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/keys.css">
+<link rel="stylesheet" href="/parts.css">
+<link rel="stylesheet" href="/deck.css">
+<link rel="stylesheet" href="/hub.css">
+<link rel="stylesheet" href="/login.css">
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+<main id="deck" hidden>
+  <header>
+    <button id="back" class="round" type="button" aria-label="Retour" hidden></button>
+    <div class="names"><h1 id="title">Deck</h1><p id="voice" role="button" tabindex="0" hidden></p></div>
+    <button id="openMixer" class="round" type="button" aria-label="Volume des applis"></button>
+    <button id="openPad" class="round" type="button" aria-label="Souris et clavier" hidden></button>
+    <button id="openSettings" class="round" type="button" aria-label="Réglages"></button>
+  </header>
+  <div id="side">
+    <button id="now" class="now" type="button" hidden><span class="cover"></span><span class="words"><b></b><span></span></span><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="line"><i></i></span></button>
+    <div id="vol" class="vol"><button id="mute" class="round" type="button" aria-label="Couper le son"></button><div id="volume" class="slider"></div></div>
+  </div>
+  <div id="grid" class="deck-grid"></div>
+  <div id="arrange"><p></p><div class="sizes"></div><div class="duo"><button class="wide" type="button" data-go="-1,0" aria-label="Vers la gauche"></button><button class="wide" type="button" data-go="0,-1" aria-label="Vers le haut"></button><button class="wide" type="button" data-go="0,1" aria-label="Vers le bas"></button><button class="wide" type="button" data-go="1,0" aria-label="Vers la droite"></button><button class="wide strong" type="button" id="doneEdit">Terminé</button></div></div>
+</main>
+<div id="lost" role="status" hidden><b>PC introuvable</b><span>Vérifie que Belu'Deck est ouvert et que tu es sur le même Wi-Fi.</span></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="player" aria-label="Lecteur Spotify">
+  <span class="back" aria-hidden="true"></span>
+  <button class="round shut" type="button" aria-label="Fermer"></button>
+  <button id="lyricsBtn" class="round" type="button" aria-label="Paroles" aria-pressed="false"></button>
+  <button id="listBtn" class="round" type="button" aria-label="Playlists et file d'attente" hidden></button>
+  <div class="cover"></div>
+  <div class="info">
+    <div class="head"><h2></h2><p></p><button id="likeBtn" class="round" type="button" aria-label="Liker ce titre" hidden></button></div>
+    <div class="ctrl"><div id="seek" class="slider thin"></div><div class="times"><span></span><span></span></div>
+    <div class="transport"></div></div>
+  </div>
+  <div id="lyrics"><div class="roll"></div><div class="tune" hidden><button type="button" data-tune="-0.5">Retarder</button><span></span><button type="button" data-tune="0.5">Avancer</button></div></div>
+</dialog>
+<dialog id="hub" class="sheet" aria-labelledby="hubTitle"><div class="top"><h2 id="hubTitle"></h2><button class="round shut" type="button" aria-label="Fermer"></button></div><div class="body"></div></dialog>
+<dialog id="mixer" class="sheet"><h2>Volume des applis</h2><div class="list"></div><button class="wide shut" type="button">Fermer</button></dialog>
+<dialog id="settings" class="sheet" aria-labelledby="setTitle"><div class="top"><h2 id="setTitle">Réglages</h2><button class="round shut" type="button" aria-label="Fermer"></button></div>
+  <button id="edit" class="wide strong" type="button">Modifier les boutons</button>
+  <h3>Apparence, aussi sur le PC</h3>
+  <div class="group"><div id="looks"></div>
+  <label class="line">Noms des boutons<input type="checkbox" role="switch" data-look="names"></label>
+  <label class="line">Lueur de la pochette<input type="checkbox" role="switch" data-look="glow"></label></div>
+  <h3>Sur cet appareil</h3>
+  <div class="group"><label class="line">Musique<input type="checkbox" role="switch" data-set="music"></label>
+  <label class="line">Volume<input type="checkbox" role="switch" data-set="volume"></label>
+  <label class="line">Dossier selon l'appli ouverte sur le PC<input type="checkbox" role="switch" data-set="auto"></label>
+  <button id="addHome" class="line" type="button" hidden>Ajouter à l'écran d'accueil</button>
+  <button id="full" class="line" type="button" hidden>Plein écran</button></div>
+  <div class="group"><button id="logout" class="line out" type="button">Se déconnecter</button></div>
+</dialog>
+<dialog id="install" class="sheet" aria-labelledby="installTitle"><h2 id="installTitle">Mets le deck sur ton écran d'accueil</h2>
+  <div class="guide"></div>
+  <button class="wide strong shut" type="button">D'accord</button><button id="never" class="wide" type="button">Ne plus me le proposer</button>
+</dialog>
+<dialog id="pad" aria-label="Souris et clavier">
+  <header><h1>Souris</h1><button class="round shut" type="button" aria-label="Fermer"></button></header>
+  <div id="surface"><p>Glisse pour bouger. Touche pour cliquer, à deux doigts pour le clic droit ou pour défiler.</p></div>
+  <div class="clicks"><button type="button" data-click="left">Clic gauche</button><button type="button" data-click="right">Clic droit</button></div>
+  <form id="typing"><input aria-label="Texte à écrire sur le PC" placeholder="Écrire sur le PC" autocomplete="off" autocapitalize="none"><button class="round" aria-label="Envoyer"></button></form>
+  <div class="pkeys"></div>
+</dialog>
+<form id="login" hidden></form>
+<script type="module" src="/deck.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+#login { max-width: 400px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 13vh) 24px 24px; line-height: 1.5; font-size: 16px; }
+#login h1 { font-size: 32px; font-weight: 800; line-height: 1.15; margin: 0 0 10px; }
+#login p { color: var(--doux); margin: 0 0 16px; }
+#login label { display: block; margin: 20px 0 6px; font-weight: 800; }
+#login input { width: 100%; font-size: 17px; padding: 13px 14px; background: var(--creux); border: 1px solid var(--trait); border-radius: 12px; }
+#login .stay { display: flex; align-items: center; gap: 10px; margin: 18px 0 0; font-weight: 500; cursor: pointer; }
+#login .stay input { width: 22px; height: 22px; padding: 0; margin: 0; accent-color: #fff; }
+#login .problem { color: var(--alerte); min-height: 1.5em; margin: 12px 0; }
+#login button { width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--clair); color: var(--encre); font-weight: 800; font-size: 17px; cursor: pointer; }
+#login button:disabled { opacity: .5; }
+#login .tip { margin-top: 22px; }
+
+#login::before { content: ''; display: block; width: 62px; height: 68px; margin-bottom: 18px; background: url(/logo.png) center / contain no-repeat; }

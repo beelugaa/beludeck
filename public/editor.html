@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Belu'Deck</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/keys.css">
+<link rel="stylesheet" href="/parts.css">
+<link rel="stylesheet" href="/editor.css">
+<link rel="stylesheet" href="/login.css">
+</head>
+<body>
+<form id="login" hidden></form>
+<div id="app" hidden>
+<header>
+  <nav id="crumbs" aria-label="Dossiers"></nav>
+  <p id="saved" role="status"></p>
+  <button id="update" type="button" hidden></button>
+  <button id="openIdeas" class="plain" type="button">Bibliothèque</button>
+  <button id="openPresets" class="plain" type="button">Presets</button>
+  <button id="openExt" class="plain" type="button">Extensions</button>
+  <button id="openOptions" class="plain" type="button">Paramètres</button>
+  <button id="link" class="main" type="button">Connecter un appareil</button>
+</header>
+<div id="work">
+  <section id="stage" aria-label="Boutons du deck">
+    <div id="bar"><div id="screens"></div><div id="pages" class="seg" role="group" aria-label="Pages"></div><button id="dropPage" class="plain" type="button" hidden>Supprimer la page</button><p id="shape"></p><button id="tidy" class="plain" type="button" hidden>Ranger</button><button id="add" class="main" type="button">Ajouter un bouton</button></div>
+    <div id="room"><div id="frame"><div id="board" class="deck-grid"></div></div></div>
+  </section>
+  <aside id="panel" aria-label="Réglages du bouton"></aside>
+</div>
+</div>
+<div id="menu" hidden></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="pairing" aria-labelledby="pairTitle">
+  <h2 id="pairTitle">Connecter ton téléphone ou ta tablette</h2>
+  <div class="pairgrid">
+    <div id="qr"></div>
+    <div>
+      <p>Scanne le QR code avec l'appareil photo. L'appareil doit être sur le même réseau que le PC.</p>
+      <p>Connecte-toi ensuite avec le même compte.</p>
+      <p>Ou ouvre <b id="addr"></b></p>
+      <p><button type="button" id="via" class="plain"></button></p>
+    </div>
+  </div>
+  <p class="hint">Un seul appareil à la fois : en connecter un nouveau déconnecte l'ancien.</p>
+  <h3>Appareil connecté</h3>
+  <ul id="devices"></ul>
+  <button type="button" class="main" id="closePair">Fermer</button>
+</dialog>
+<dialog id="ideas" aria-labelledby="ideasTitle">
+  <div class="exthead"><h2 id="ideasTitle">Bibliothèque de boutons</h2><button type="button" class="plain" id="closeIdeas">Fermer</button></div>
+  <div class="extfind"><input id="ideaSearch" type="search" placeholder="Chercher un bouton" aria-label="Chercher un bouton"></div>
+  <div id="ideaList"></div>
+</dialog>
+<dialog id="discord" aria-labelledby="discordTitle">
+  <h2 id="discordTitle">Relier Discord</h2>
+  <div id="dOn" hidden><p id="dState"></p><button type="button" class="plain danger" id="dUnlink">Ne plus relier</button></div>
+  <form id="dForm"><div id="dOff">
+    <p>Les boutons parlent alors directement à Discord : plus de raccourci clavier, et tu vois si ton micro est coupé.</p>
+    <ol>
+      <li>Ouvre <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a> et crée une <b>nouvelle application</b>, juste pour le deck.</li>
+      <li>Dans <b>OAuth2</b>, ajoute la redirection <b>http://localhost</b> et enregistre.</li>
+      <li>Copie l'ID client et le secret client ici, puis accepte dans la fenêtre que Discord affiche.</li>
+    </ol>
+    <div class="field"><label for="dId">ID client</label><input id="dId" inputmode="numeric" autocomplete="off" required></div>
+    <div class="field"><label for="dSecret">Secret client</label><input id="dSecret" type="password" autocomplete="off" required><p>Il reste sur ce PC. Ne l'envoie à personne.</p></div>
+    <p id="dError" class="problem" role="alert"></p><p id="dWait" hidden>Regarde Discord et accepte la demande…</p>
+    <button class="main">Relier</button>
+  </div></form>
+  <p><button type="button" class="plain" id="closeDiscord">Fermer</button></p>
+</dialog>
+<dialog id="ext" aria-labelledby="extTitle">
+  <div class="exthead"><h2 id="extTitle">Extensions</h2><div id="extTabs"></div><button type="button" class="plain" id="closeExt">Fermer</button></div>
+  <div class="extfind"><input id="extSearch" type="search" placeholder="Chercher" aria-label="Chercher une extension"></div>
+  <div id="extList"></div>
+</dialog>
+<dialog id="presets" aria-labelledby="presetsTitle">
+  <div class="exthead"><h2 id="presetsTitle">Presets</h2><button type="button" class="plain" id="closePresets">Fermer</button></div>
+  <form id="presetForm" class="extfind"><input id="presetName" maxlength="40" placeholder="Nom, par exemple Montage" aria-label="Nom du preset" required><button class="main">Enregistrer mon deck</button></form>
+  <div id="presetList"></div>
+</dialog>
+<dialog id="spot" aria-labelledby="spotTitle">
+  <h2 id="spotTitle">Relier ton compte Spotify</h2>
+  <div id="sOn" hidden><p id="sState"></p><button type="button" class="plain danger" id="sUnlink">Ne plus relier</button></div>
+  <form id="sForm"><p class="hint">Pour régler le volume dans Spotify, liker et lancer tes playlists. Il faut Spotify Premium.</p>
+    <ol>
+      <li>Ouvre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> et crée une application.</li>
+      <li>Dans <b>Redirect URIs</b>, colle <b id="sBack"></b>. Coche <b>Web API</b>, puis enregistre.</li>
+      <li>Copie l'<b>ID client</b> ici. Le secret ne sert pas.</li>
+    </ol>
+    <div class="field"><label for="sId">ID client</label><input id="sId" autocomplete="off" spellcheck="false" required></div>
+    <p id="sError" class="problem" role="alert"></p><p id="sWait" hidden>Accepte la demande dans ton navigateur…</p><button class="main">Relier</button>
+  </form><p><button type="button" class="plain" id="closeSpot">Fermer</button></p>
+</dialog>
+<dialog id="twi" aria-labelledby="twiTitle">
+  <h2 id="twiTitle">Relier ta chaîne Twitch</h2>
+  <div id="tOn" hidden><p id="tState"></p><button type="button" class="plain danger" id="tUnlink">Ne plus relier</button></div>
+  <form id="tForm"><div id="tNeed"><ol>
+      <li>Ouvre <a href="https://dev.twitch.tv/console" target="_blank" rel="noopener">dev.twitch.tv/console</a> et enregistre une application.</li>
+      <li>URL de redirection : <b>http://localhost</b>. Type de client : <b>Public</b>.</li>
+      <li>Copie l'<b>ID client</b> ici. Aucun secret n'est nécessaire.</li>
+    </ol>
+    <div class="field"><label for="tId">ID client</label><input id="tId" autocomplete="off" spellcheck="false"></div></div>
+    <div id="tCode" hidden><p>Entre ce code sur Twitch, puis accepte :</p><p class="bigcode" id="tShow"></p><button type="button" class="main" id="tOpen">Ouvrir Twitch</button></div>
+    <p id="tError" class="problem" role="alert"></p><button class="main" id="tGo">Relier</button>
+  </form><p><button type="button" class="plain" id="closeTwi">Fermer</button></p>
+</dialog>
+<dialog id="kick" aria-labelledby="kickTitle">
+  <h2 id="kickTitle">Relier ta chaîne Kick</h2>
+  <div id="kOn" hidden><p id="kState"></p><button type="button" class="plain danger" id="kUnlink">Ne plus relier</button></div>
+  <form id="kForm"><ol>
+      <li>Active la double authentification sur ton compte Kick, c'est obligatoire.</li>
+      <li>Ouvre <a href="https://kick.com/settings/developer" target="_blank" rel="noopener">kick.com/settings/developer</a> et crée une application.</li>
+      <li>Dans l'adresse de redirection, colle <b id="kBack"></b>.</li>
+      <li>Coche la lecture du compte et de la chaîne, la modification de la chaîne et l'écriture dans le chat.</li>
+      <li>Copie l'ID client et le secret client ici.</li>
+    </ol>
+    <div class="field"><label for="kId">ID client</label><input id="kId" autocomplete="off" spellcheck="false" required></div>
+    <div class="field"><label for="kSecret">Secret client</label><input id="kSecret" type="password" autocomplete="off" required><p>Il reste sur ce PC. Ne l'envoie à personne.</p></div>
+    <p id="kError" class="problem" role="alert"></p><p id="kWait" hidden>Accepte la demande dans ton navigateur…</p><button class="main">Relier</button>
+  </form><p><button type="button" class="plain" id="closeKick">Fermer</button></p>
+</dialog>
+<dialog id="sons" aria-labelledby="sonsTitle">
+  <div class="exthead"><h2 id="sonsTitle">Table de sons</h2><button type="button" class="plain" id="closeSons">Fermer</button></div>
+  <div id="soundList"></div>
+  <p class="row"><button type="button" class="main" id="addSounds">Ajouter des sons</button><span class="hint">MP3, WAV ou OGG. Tu peux aussi les glisser ici.</span><input type="file" id="soundFiles" accept=".mp3,.wav,.ogg,audio/*" multiple hidden></p>
+  <h3>Faire entendre les sons dans le vocal</h3>
+  <div class="set" id="soundOut"></div><p class="hint" id="cableHelp"></p>
+</dialog>
+<dialog id="drop" aria-labelledby="dropTitle">
+  <h2 id="dropTitle"></h2><p id="dropText"></p><ul id="dropList"></ul>
+  <p class="row"><button type="button" class="kill" id="dropAll"></button><button type="button" class="plain" id="dropKeep">Garder les boutons, grisés</button><button type="button" class="plain" id="dropNo">Annuler</button></p>
+</dialog>
+<dialog id="obs" aria-labelledby="obsTitle">
+  <h2 id="obsTitle">Relier OBS</h2>
+  <div id="oOn" hidden><p id="oState"></p><button type="button" class="plain danger" id="oUnlink">Ne plus relier</button></div>
+  <form id="oForm">
+    <ol>
+      <li>Dans OBS, ouvre <b>Outils</b>, puis <b>Paramètres du serveur WebSocket</b>.</li>
+      <li>Coche <b>Activer le serveur WebSocket</b> et applique.</li>
+      <li>Clique sur <b>Afficher les informations de connexion</b> et copie le mot de passe ici.</li>
+    </ol>
+    <div class="field"><label for="oPass">Mot de passe du serveur</label><input id="oPass" type="password" autocomplete="off"><p>Il reste sur ce PC.</p></div>
+    <div class="field"><label for="oPort">Port</label><input id="oPort" type="number" min="1" max="65535" value="4455" required></div>
+    <p id="oError" class="problem" role="alert"></p><button class="main">Relier</button>
+  </form>
+  <p><button type="button" class="plain" id="closeObs">Fermer</button></p>
+</dialog>
+<dialog id="options" aria-labelledby="optionsTitle">
+  <div class="exthead"><h2 id="optionsTitle">Paramètres</h2><button type="button" class="plain" id="closeOptions">Fermer</button></div>
+  <h3>Général</h3>
+  <div class="set">
+    <label id="startupBox" hidden><span><b>Démarrer avec Windows</b></span><input type="checkbox" role="switch" id="startup"></label>
+    <label><span><b>Téléphone comme souris et clavier</b><small>Un appareil connecté peut alors tout faire sur le PC.</small></span><input type="checkbox" role="switch" id="remote"></label>
+  </div>
+  <h3 id="accTitle">Comptes connectés</h3>
+  <div class="set" id="accounts"></div>
+  <h3>Deck</h3>
+  <div class="set">
+    <div><span><b>Téléphone ou tablette</b><small id="optDevices"></small></span><button type="button" class="plain" id="optPair">Gérer</button></div>
+    <div><span><b>Extensions</b><small id="optExtText"></small></span><button type="button" class="plain" id="optExt">Gérer</button></div>
+    <div id="optSong"><span><b>Paroles des musiques</b><small>Colle celles que Belu'Deck ne trouve pas.</small></span><button type="button" class="plain" id="openSongs">Ouvrir</button></div>
+    <div><span><b>Sauvegarde</b><small>Tes boutons dans un fichier.</small></span><button type="button" class="plain" id="export">Exporter</button><button type="button" class="plain" id="import">Importer</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
+  </div>
+  <h3>Application</h3>
+  <div class="set">
+    <div><span><b>Version</b><small id="verText"></small></span><button type="button" class="plain" id="verCheck">Chercher une mise à jour</button></div>
+    <div><span><b>Compte</b><small id="optUser"></small></span><button id="logout" class="plain danger" type="button">Se déconnecter</button></div>
+  </div>
+</dialog>
+<dialog id="songs" aria-labelledby="songsTitle">
+  <h2 id="songsTitle">Paroles des musiques</h2>
+  <p>Choisis un titre, colle ses paroles, puis enregistre. Elles restent sur ton PC. Avec des temps comme [00:12.50] devant les lignes, elles suivent la musique.</p>
+  <div class="field"><label for="songPick">Titre</label><select id="songPick"></select></div>
+  <div class="field"><label for="songText">Paroles</label><textarea id="songText" rows="10" maxlength="60000" spellcheck="false"></textarea></div>
+  <p class="hint" id="songState" role="status"></p>
+  <div class="row"><button type="button" class="go" id="songSave">Enregistrer</button><button type="button" class="plain" id="songFind">Chercher sur Genius</button><button type="button" class="plain" id="songShut">Fermer</button></div>
+</dialog>
+<dialog id="updating" aria-labelledby="upTitle">
+  <h2 id="upTitle"></h2><p id="upNotes"></p><p id="upState" class="hint" role="status"></p>
+  <div class="row"><button type="button" class="go" id="upGo">Mettre à jour</button><button type="button" class="plain" id="upLater">Plus tard</button></div>
+</dialog>
+<dialog id="apps" aria-labelledby="appsTitle">
+  <h2 id="appsTitle">Choisir une appli</h2>
+  <input id="appSearch" type="search" placeholder="Chercher" aria-label="Chercher une appli">
+  <ul id="appList"></ul>
+  <button type="button" class="plain" id="closeApps">Annuler</button>
+</dialog>
+<script type="module" src="/editor.js"></script>
+</body>
+</html>
