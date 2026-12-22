@@ -6,11 +6,11 @@
 
 ![Relié à Spotify, Discord, YouTube, Twitch, Kick, OBS et Medal](docs/applis.png)
 
-![Les paroles suivent ta musique, avec tes playlists à côté](docs/paroles.png)
+![Les paroles suivent ta musique, avec tes playlists à côté](docs/musique.png)
 
-![Le salon vocal Discord, avec le volume de chacun](docs/vocal.png)
+![Le salon vocal Discord, avec le volume de chacun](docs/discord.png)
 
-![L'éditeur sur le PC : tu bouges un bouton, la tablette suit en direct](docs/editeur.png)
+![L'éditeur sur le PC : tu bouges un bouton, la tablette suit en direct](docs/editeur-pc.png)
 
 ## **Ce que tu peux faire**
 
