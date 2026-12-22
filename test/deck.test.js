@@ -42,7 +42,8 @@ async function setup(t, { fresh = false, ...more } = {}) {
   const PASS = 'motdepasse-test';
   const deck = createDeck({ dataDir: dir, win, slowWin: win, startup: null, pollMs: 50, ...more, webFetch: async (u, o) => { win.calls.push(['fetch', u, o.body]); return { ok: true }; } });
   await new Promise((r) => deck.server.listen(0, '127.0.0.1', r));
-  t.after(() => { deck.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); });
+  // Un fichier peut encore être en train de s'écrire : on réessaie un moment
+  t.after(async () => { deck.close(); for (let i = 0; i < 40; i++) try { return fs.rmSync(dir, { recursive: true, force: true }); } catch { await new Promise((r) => setTimeout(r, 50)); } });
   const port = deck.server.address().port;
   const phoneHost = `192.168.1.10:${port}`; // un Host non local suffit à être traité comme un téléphone
   const call = (method, url, { host = `localhost:${port}`, origin = `http://${host}`, body, cookie } = {}) => new Promise((resolve, reject) => {
