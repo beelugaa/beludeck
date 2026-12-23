@@ -184,7 +184,7 @@ addEventListener('resize', () => fit());
 // Au-dessus de tout, même d'un écran ouvert par-dessus un autre
 const onTop = (x) => ([...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body).append(x);
 /* ---------- Ajouter à une playlist ---------- */
-let choice = null; icon($('addBtn'), 'plus'); $('addBtn').onclick = () => choose('');
+let choice = null; icon($('addBtn'), 'plus'); $('addBtn').onclick = () => choose(st.spotify?.uri ?? ''); // le titre de cet instant, même si la chanson change pendant qu'on choisit
 function choose(uri) { navigator.vibrate?.(12); choice = { uri }; $('choose').showModal(); askChoice(); }
 function askChoice() { choice.scope = false; $('choose').querySelector('.list').replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Chargement…' })); send({ t: 'mylists' }); }
 function drawChoice(m) {

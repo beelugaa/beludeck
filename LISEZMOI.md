@@ -23,7 +23,8 @@ Dans **Extensions**, active ce que tu utilises : Spotify, Discord, YouTube, Twit
 
 - **Discord :** après l'avoir relié, tu vois qui parle dans ton salon et tu règles le volume de chacun, pour toi seulement.
 - **Partage d'écran Discord :** le bouton « Partager » montre tes applis ouvertes. La première fois, accepte la demande dans Discord.
-- **Spotify :** relie ton compte pour liker et lancer tes playlists (Premium nécessaire).
+- **Spotify :** relie ton compte pour chercher, liker, lancer et remplir tes playlists, et voir les artistes que tu suis (Premium nécessaire). Pour ces deux derniers, Spotify redemande ton accord : touche « Autoriser sur le PC » et accepte dans le navigateur.
+- **Notifications Discord :** active-les dans les réglages de la tablette ou du téléphone, puis accepte dans Discord sur le PC.
 - **Twitch :** relie ta chaîne avec un code pour le chat, les clips et le titre.
 - **Table de sons :** pour que tes potes entendent, installe VB-CABLE, choisis-le dans les réglages de l'extension, puis choisis « CABLE Output » comme micro dans Discord.
 - **OBS :** dans OBS, Outils, Paramètres du serveur WebSocket, active le serveur, puis copie son mot de passe dans Extensions, OBS, Relier.

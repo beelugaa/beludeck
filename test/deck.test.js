@@ -717,6 +717,10 @@ test('paroles : un remix ne prend pas les temps de l’original', async () => {
   const orig = (id) => ({ id, trackName: 'T', artistName: 'G', duration: 200, syncedLyrics: '[00:01.00]un vers\n[00:05.00]deux vers\n[00:09.00]trois vers', plainLyrics: 'un vers' }), fetcher = async (u) => (u.includes('/search') ? { ok: true, status: 200, json: async () => [orig(1), orig(2)] } : { ok: false, status: 404 });
   const x = await new Lyrics({ fetcher }).find({ title: 'T - Untel Remix', artist: 'G', album: '', dur: 200 }); assert.equal(x.synced, false); assert.ok(x.lines.length); assert.equal((await new Lyrics({ fetcher }).find({ title: 'T', artist: 'G', album: '', dur: 200 })).synced, true);
 });
+test('paroles : deux appareils, une seule demande ; phrases d’un mot', async () => {
+  const { graft } = await import('../lib/lyrics.js'); let n = 0; const l = new Lyrics({ fetcher: async () => { n++; await new Promise((r) => setTimeout(r, 20)); return { ok: false, status: 404 }; } }), s = { title: 'A', artist: 'B', album: '', dur: 100 }; await l.find(s); const one = n, k = new Lyrics({ fetcher: l.fetcher }); n = 0; await Promise.all([k.find(s), k.find(s)]); assert.equal(n, one);
+  const g = graft([{ t: 5, text: 'encore' }, { t: 8, text: 'toi et moi' }], [{ t: 50, text: 'encore' }, { t: 53, words: ['toi', 'et', 'moi'].map((text, i) => ({ text, t: 53 + i })) }]); assert.equal(g.lines[0].words.length, 1); assert.equal(g.lines[1].words[2].t, 10);
+});
 test('horloge du PC donnée à la tablette', async (t) => {
   const { socket, pairPhone } = await setup(t), a = await socket(await pairPhone()); a.send('{"t":"clock","a":5}'); const k = await a.next('clock'); assert.equal(k.a, 5); assert.ok(Math.abs(k.b - Date.now()) < 1000); a.close();
 });

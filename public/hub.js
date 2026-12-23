@@ -127,7 +127,7 @@ export function makeHub({ dialog, send, slider, toast, choose }) {
   function setVol(r, v, muted, label) { r.ctl.set(v); r.bar.classList.toggle('off', muted); r.cut.classList.toggle('on', muted); r.cut.setAttribute('aria-label', muted ? `Remettre le son de ${label}` : `Couper ${label}`); swap(r.cut, muted ? 'volume-x' : 'volume-2'); }
   function drawMixer() {
     if (put('mixer', el('div'), el('div', 'vapps'))) { const all = volRow('Tout le PC', glyph('monitor'), (v) => { level.v = v; send({ t: 'volume', v: +v.toFixed(3) }); }, () => send({ t: 'mute' })); all.classList.add('main'); body.firstChild.append(all); body.all = all; body.keyed = null; }
-    setVol(body.all, level.v, level.muted, 'le PC'); const box = body.children[1]; if (!apps) { if (!box.children.length) box.append(note('Chargement…')); return; }
+    setVol(body.all, level.v, level.muted, tr('le PC')); const box = body.children[1]; if (!apps) { if (!box.children.length) box.append(note('Chargement…')); return; }
     const key = JSON.stringify(apps.map((a) => [a.name, a.label, a.icon])); if (body.keyed !== key) { body.keyed = key; box.replaceChildren(...(apps.length ? apps.map((a) => { let face = glyph('app-window'); if (a.icon) { face = el('img'); face.src = `/icones/${a.icon}`; face.alt = ''; } return volRow(a.label, face, (v) => send({ t: 'appvolume', p: a.name, v: +v.toFixed(3) }), () => { send({ t: 'appmute', p: a.name }); setTimeout(() => send({ t: 'mixer' }), 200); }); }) : [note('Aucune appli ne fait de son en ce moment.')])); }
     apps.forEach((a, i) => box.children[i].ctl && setVol(box.children[i], a.volume, a.muted, a.label));
   }

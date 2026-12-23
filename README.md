@@ -18,8 +18,8 @@
 
 ## **Ce que tu peux faire**
 
-- **Discord :** couper ton micro ou ton casque, quitter le vocal, partager ton écran, régler le volume de chaque pote.
-- **Spotify :** lecture, volume, likes, playlists, file d'attente et paroles en direct.
+- **Discord :** couper ton micro ou ton casque, quitter le vocal, partager ton écran, régler le volume de chaque pote, voir tes notifications.
+- **Spotify :** lecture, volume, recherche, likes, playlists, artistes suivis, file d'attente et paroles en direct, mot par mot quand c'est possible.
 - **YouTube :** pause, avance, vidéo suivante et recherche.
 - **OBS, Twitch et Kick :** lancer le live, changer de scène, lire le chat, changer le titre.
 - **Medal :** garder tes meilleurs moments de jeu.
@@ -49,7 +49,8 @@ Le reste est dans le [guide complet](LISEZMOI.md), avec les solutions aux probl�
 ## **Vie privée et sécurité**
 
 - Tes boutons, ton compte et tes connexions restent sur ton PC.
-- Quand tu ouvres les paroles, le titre, l'artiste, l'album et la durée partent vers [LRCLIB](https://lrclib.net), et [LRCMux](https://lrcmux.dev).
+- Quand tu ouvres les paroles, le titre, l'artiste, l'album, la durée et le code du morceau (ISRC) partent vers [LRCLIB](https://lrclib.net) et [LRCMux](https://lrcmux.dev).
+- Les notifications Discord restent en mémoire, jamais écrites sur le disque. Seuls les appareils qui les activent les reçoivent.
 - La liaison avec le téléphone n'est pas chiffrée : reste sur ton Wi-Fi, choisis un mot de passe que tu n'utilises nulle part ailleurs, et n'ouvre pas le port 4747 sur ta box.
 
 ## **Pour les développeurs**

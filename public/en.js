@@ -617,6 +617,7 @@ Albums => Albums
 Rien trouvé. Essaie avec un autre mot. => Nothing found. Try another word.
 Autoriser abonnements et ajouts => Allow following and adding
 Tout le PC => Whole PC
+le PC => the PC
 Couper {} => Mute {}
 Le volume de chaque appli => The volume of each app
 Les notifications Discord => Discord notifications

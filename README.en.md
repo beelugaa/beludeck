@@ -18,8 +18,8 @@
 
 ## **What you can do**
 
-- **Discord:** mute your mic or headset, leave voice, share your screen, set each friend's volume.
-- **Spotify:** playback, volume, likes, playlists, queue and live lyrics.
+- **Discord:** mute your mic or headset, leave voice, share your screen, set each friend's volume, see your notifications.
+- **Spotify:** playback, volume, search, likes, playlists, artists you follow, queue and live lyrics, word by word when possible.
 - **YouTube:** pause, skip ahead, next video and search.
 - **OBS, Twitch and Kick:** go live, switch scenes, read chat, change the title.
 - **Medal:** save your best gaming moments.
@@ -54,7 +54,8 @@ In **Extensions**, install an app and Belu'Deck walks you through linking it. Sp
 ## **Privacy and security**
 
 - Your buttons, account and connections stay on your PC.
-- When you open the lyrics, the title, artist, album and length are sent to [LRCLIB](https://lrclib.net), then [LRCMux](https://lrcmux.dev) if needed.
+- When you open the lyrics, the title, artist, album, length and track code (ISRC) are sent to [LRCLIB](https://lrclib.net) and [LRCMux](https://lrcmux.dev).
+- Discord notifications stay in memory and are never written to disk. Only devices that turn them on receive them.
 - The connection to the phone isn't encrypted: stay on your own Wi-Fi, choose a password you don't use anywhere else, and don't open port 4747 on your router.
 
 ## **For developers**
