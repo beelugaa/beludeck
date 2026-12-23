@@ -1,14 +1,14 @@
 // Extensions intégrées. Une nouvelle installation démarre sans aucune ; chacun active ce qu'il utilise.
 // Fichier partagé entre le serveur, l'éditeur et le téléphone.
 export const EXTENSIONS = { spotify: 'Spotify', discord: 'Discord', youtube: 'YouTube', twitch: 'Twitch', kick: 'Kick', sounds: 'Table de sons', obs: 'OBS', medal: 'Medal', cat: 'Petit chat' };
-export const PANELS = { music: 'spotify', voice: 'discord', twitch: 'twitch', sounds: 'sounds', obs: 'obs', video: 'youtube', kick: 'kick' }; // écran du téléphone : extension dont il dépend
+export const PANELS = { music: 'spotify', voice: 'discord', twitch: 'twitch', sounds: 'sounds', obs: 'obs', video: 'youtube', kick: 'kick', notes: 'discord', mixer: '' }; // écran du téléphone : extension dont il dépend
 export function extOf(a) {
   if (a?.type === 'media') return a.target === 'any' ? null : 'spotify';
   if (a?.type === 'discord' || a?.type === 'webhook') return 'discord';
   if (a?.type === 'video') return 'youtube';
   if (['obs', 'twitch', 'medal', 'kick'].includes(a?.type)) return a.type;
   if (a?.type === 'widget' && a.show === 'music') return 'spotify';
-  if (a?.type === 'panel') return PANELS[a.show] ?? null;
+  if (a?.type === 'panel') return PANELS[a.show] || null;
   return null;
 }
 export const isOff = (a, ext) => { const e = extOf(a); return !!e && !ext?.[e]; };

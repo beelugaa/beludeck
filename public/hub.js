@@ -3,12 +3,12 @@ import { tr } from './i18n.js';
 import { glyph, clockText, segments } from './keycap.js';
 import { EXTENSIONS, PANELS } from './ext.js';
 const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
-const NAMES = { music: 'Spotify', voice: 'Vocal', twitch: 'Twitch', sounds: 'Sons', obs: 'OBS', video: 'YouTube', kick: 'Kick' };
+const NAMES = { music: 'Spotify', voice: 'Vocal', twitch: 'Twitch', sounds: 'Sons', obs: 'OBS', video: 'YouTube', kick: 'Kick', notes: 'Notifications', mixer: 'Volume des applis' };
 const note = (text) => el('p', 'say', text);
 
-export function makeHub({ dialog, send, slider, toast }) {
+export function makeHub({ dialog, send, slider, toast, choose }) {
   const body = dialog.querySelector('.body');
-  let ext = {}, tab = null, voice = null, obs = null, obsAt = 0, sounds = null, soundsAt = 0, tw = null, twAt = 0, kk = null, kkAt = 0, vid = null, vidAt = 0, vidVol = null, volAt = 0, chat = [], lib = {}, what = 'playlists', rows = new Map(), song = null, open = null, titles = new Map(), playing = '', dirs = new Set();
+  let ext = {}, tab = null, voice = null, obs = null, obsAt = 0, sounds = null, soundsAt = 0, tw = null, twAt = 0, kk = null, kkAt = 0, vid = null, vidAt = 0, vidVol = null, volAt = 0, chat = [], lib = {}, what = 'playlists', rows = new Map(), song = null, open = null, titles = new Map(), playing = '', dirs = new Set(), query = '', typing = 0, notes = { on: false, list: [] }, apps = null, level = { v: 0, muted: false };
   try { dirs = new Set(JSON.parse(localStorage.getItem('dossiers') ?? '[]')); } catch { /* rien de gardé */ }
   const swap = (b, name) => { if (b.dataset.i !== name) { b.dataset.i = name; b.replaceChildren(glyph(name)); } };
   const put = (cls, ...kids) => { if (body.dataset.kind !== cls) { body.dataset.kind = cls; body.className = `body ${cls}`; rows = new Map(); body.replaceChildren(...kids); return true; } return false; };
@@ -64,12 +64,20 @@ export function makeHub({ dialog, send, slider, toast }) {
   }
 
   /* ---------- Spotify : playlists et file d'attente ---------- */
-  const askMusic = () => { lib[what] = null; send({ t: 'library', what }); };
+  const askMusic = () => { lib[what] = null; send({ t: 'library', what, ...(what === 'search' && { q: query }) }); };
+  const show = (v) => { what = v; open = song = null; body.scrollTop = 0; askMusic(); draw(); };
+  // Champ de recherche : les résultats suivent la frappe, sans demander à chaque lettre
+  function searchBox() {
+    const f = el('form', 'find'), i = Object.assign(el('input'), { placeholder: 'Chercher un titre, un artiste, un album', maxLength: 120, ariaLabel: 'Chercher sur Spotify', autocomplete: 'off', enterKeyHint: 'search', value: query }), x = Object.assign(el('button', 'round'), { ariaLabel: 'Effacer' }); x.append(glyph('x')); x.hidden = !query; f.append(glyph('search'), i, x);
+    const go = () => { clearTimeout(typing); const q = i.value.trim(); x.hidden = !i.value; if (q === query) return; query = q; if (q.length > 1) show('search'); else if (what === 'search') show('playlists'); };
+    i.oninput = () => { x.hidden = !i.value; clearTimeout(typing); typing = setTimeout(go, i.value.trim() ? 450 : 0); }; f.onsubmit = (e) => { e.preventDefault(); go(); i.blur(); }; x.onclick = () => { i.value = ''; go(); i.focus(); }; return f;
+  }
   function drawMusic() {
-    if (put('music', el('div', 'tabs'), el('div', 'songs'))) body.keyed = '';
-    body.children[0].replaceChildren(segments([['playlists', 'Playlists'], ['artists', 'Abonnements'], ['queue', "File d'attente"]], what, (v) => { what = v; open = song = null; body.scrollTop = 0; askMusic(); draw(); }));
-    const r = lib[what], box = body.children[1], key = JSON.stringify([what, r]); if (body.keyed === key) return; body.keyed = key;
+    if (put('music', searchBox(), el('div', 'tabs'), el('div', 'songs'))) body.keyed = '';
+    body.children[1].replaceChildren(segments([['playlists', 'Playlists'], ['artists', 'Abonnements'], ['queue', "File d'attente"]], what, (v) => { query = ''; body.querySelector('.find input').value = ''; body.querySelector('.find .round').hidden = true; show(v); }));
+    const r = lib[what], box = body.children[2], key = JSON.stringify([what, r]); if (body.keyed === key) return; body.keyed = key;
     if (!r) return box.replaceChildren(note('Chargement…')); if (r.scope) { const b = el('button', 'wide', 'Autoriser sur le PC'); b.onclick = () => { navigator.vibrate?.(12); send({ t: 'spotifyok' }); }; return box.replaceChildren(note(r.error), b); } if (r.error) return box.replaceChildren(note(r.error));
+    if (what === 'search') { const part = (t, l, f) => (l.length ? [el('h3', '', t), ...l.map(f)] : []), all = [...part('Titres', r.list, (t, i) => songRow(t, i, t.uri)), ...part('Artistes', r.artists, listed), ...part('Albums', r.albums, listed)]; return box.replaceChildren(...(all.length ? all : [note('Rien trouvé. Essaie avec un autre mot.')])); }
     const list = what === 'playlists' && r.likes ? [{ ...r.likes, title: tr(r.likes.title) }, ...r.list] : r.list; if (!list.length) return box.replaceChildren(note({ queue: 'Rien ne suit pour le moment.', artists: "Tu n'es abonné à aucun artiste." }[what] ?? 'Aucune playlist.'));
     box.replaceChildren(...(what === 'queue' ? list.map(queued) : list.map(listed)));
   }
@@ -85,7 +93,7 @@ export function makeHub({ dialog, send, slider, toast }) {
   const showLove = (b, on) => { b.classList.toggle('lit', on); b.setAttribute('aria-pressed', on); b.lastChild.textContent = on ? 'Liké' : 'Liker'; };
   function songRow(t, i, from) {
     const id = `${t.uri}|${i}|${from ?? ''}`, acts = el('div', 'acts'), love = el('button', 'act love'); love.dataset.uri = t.uri; love.append(glyph('heart'), el('span')); showLove(love, !!t.liked); love.onclick = () => { navigator.vibrate?.(12); send({ t: 'love', uri: t.uri, on: !t.liked }); };
-    acts.append(doing('play', 'Lire', () => send(from ? { t: 'playlist', uri: from, at: t.uri } : { t: 'track', uri: t.uri })), love);
+    acts.append(doing('play', 'Lire', () => send(from === t.uri ? { t: 'playlist', uri: t.uri } : from ? { t: 'playlist', uri: from, at: t.uri } : { t: 'track', uri: t.uri })), love, ...(from ? [doing('list-music', 'À suivre', () => send({ t: 'next', uri: t.uri }))] : []), doing('plus', 'Playlist', () => choose(t.uri)));
     const info = [t.album, t.dur ? clockText(t.dur) : ''].filter(Boolean).join(', ');
     return folding('track', rowOf(t, t.artist), [...(info ? [el('small', 'info', info)] : []), acts], song === id, (on, box) => { body.querySelectorAll('.track.open').forEach((x) => x !== box && x.set_(false)); song = on ? id : null; });
   }
@@ -101,7 +109,7 @@ export function makeHub({ dialog, send, slider, toast }) {
   const more = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting && e.target.closest('.plist')?.classList.contains('open')) { more.unobserve(e.target); e.target.click(); } }), { root: body, rootMargin: '200px' });
   function listed(t) {
     if (!t.items) {
-      const head = rowOf(t, t.n ? `${t.n} titre${t.n > 1 ? 's' : ''}` : '', t.uri === 'spotify:likes' ? 'heart' : t.uri.startsWith('spotify:artist:') ? 'user' : 'music'), arrow = glyph('chevron-left'), acts = el('div', 'acts'); arrow.classList.add('arrow'); head.append(arrow);
+      const head = rowOf(t, t.n ? `${t.n} titre${t.n > 1 ? 's' : ''}` : t.by ?? '', t.uri === 'spotify:likes' ? 'heart' : t.uri.startsWith('spotify:artist:') ? 'user' : 'music'), arrow = glyph('chevron-left'), acts = el('div', 'acts'); arrow.classList.add('arrow'); head.append(arrow);
       acts.append(doing('play', 'Lire', () => send({ t: 'playlist', uri: t.uri, shuffle: false })), doing('shuffle', 'Aléatoire', () => send({ t: 'playlist', uri: t.uri, shuffle: true }))); if (t.own) acts.append(doing('audio-lines', 'Mixer', () => send({ t: 'playlist', uri: t.uri, how: 'mix' })));
       const box = folding('plist', head, [acts, el('div', 'tracks')], open === t.uri, (on, me) => {
         open = on ? t.uri : null; song = null; if (!on) return; body.querySelectorAll('.plist.open').forEach((x) => x !== me && x.set_(false));
@@ -112,6 +120,25 @@ export function makeHub({ dialog, send, slider, toast }) {
     }
     const count = (l) => l.reduce((n, x) => n + (x.items ? count(x.items) : 1), 0), n = count(t.items), head = rowOf(t, `${n} playlist${n > 1 ? 's' : ''}`, 'folder'), arrow = glyph('chevron-left'); arrow.classList.add('arrow'); head.append(arrow);
     return folding('dir', head, t.items.map(listed), dirs.has(t.id), (on) => { dirs[on ? 'add' : 'delete'](t.id); try { localStorage.setItem('dossiers', JSON.stringify([...dirs])); } catch { /* pas gardé */ } });
+  }
+
+  /* ---------- Volume de chaque appli ---------- */
+  function volRow(label, face, move, mute) { const r = el('div', 'vrow'), s = el('div', 'slider'), m = el('button', 'round'), pic = el('span', 'vpic'), name = el('b', '', label); pic.append(face); s.setAttribute('aria-label', label); m.onclick = () => { navigator.vibrate?.(12); mute(); }; r.append(pic, name, s, m); r.ctl = slider(s, move); r.bar = s; r.cut = m; return r; }
+  function setVol(r, v, muted, label) { r.ctl.set(v); r.bar.classList.toggle('off', muted); r.cut.classList.toggle('on', muted); r.cut.setAttribute('aria-label', muted ? `Remettre le son de ${label}` : `Couper ${label}`); swap(r.cut, muted ? 'volume-x' : 'volume-2'); }
+  function drawMixer() {
+    if (put('mixer', el('div'), el('div', 'vapps'))) { const all = volRow('Tout le PC', glyph('monitor'), (v) => { level.v = v; send({ t: 'volume', v: +v.toFixed(3) }); }, () => send({ t: 'mute' })); all.classList.add('main'); body.firstChild.append(all); body.all = all; body.keyed = null; }
+    setVol(body.all, level.v, level.muted, 'le PC'); const box = body.children[1]; if (!apps) { if (!box.children.length) box.append(note('Chargement…')); return; }
+    const key = JSON.stringify(apps.map((a) => [a.name, a.label, a.icon])); if (body.keyed !== key) { body.keyed = key; box.replaceChildren(...(apps.length ? apps.map((a) => { let face = glyph('app-window'); if (a.icon) { face = el('img'); face.src = `/icones/${a.icon}`; face.alt = ''; } return volRow(a.label, face, (v) => send({ t: 'appvolume', p: a.name, v: +v.toFixed(3) }), () => { send({ t: 'appmute', p: a.name }); setTimeout(() => send({ t: 'mixer' }), 200); }); }) : [note('Aucune appli ne fait de son en ce moment.')])); }
+    apps.forEach((a, i) => box.children[i].ctl && setVol(box.children[i], a.volume, a.muted, a.label));
+  }
+  setInterval(() => { if (dialog.open && tab === 'mixer') send({ t: 'mixer' }); }, 1500);
+
+  /* ---------- Notifications Discord ---------- */
+  const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "À l'instant" : m < 60 ? `Il y a ${m} min` : `Il y a ${Math.floor(m / 60)} h`; };
+  function drawNotes() {
+    if (!notes.on) return void put('notes-off', note('Active « Notifications Discord » dans les réglages de cet appareil.')); if (!notes.list.length) return void put('notes-none', note('Rien de nouveau pour le moment.'));
+    if (put('notes')) body.keyed = ''; const key = notes.list.map((n) => n.id).join() + Math.floor(Date.now() / 60000); if (body.keyed === key) return; body.keyed = key;
+    body.replaceChildren(...notes.list.map((n) => { const b = el(n.channel ? 'button' : 'div', 'nrow'), face = el('span', 'face', n.title[0]?.toUpperCase() ?? '?'), w = el('span', 'words'); if (n.icon) { const i = el('img'); i.alt = ''; i.referrerPolicy = 'no-referrer'; i.onerror = () => i.remove(); i.src = n.icon; face.append(i); } w.append(el('b', '', n.title), el('span', 'ntext', n.body), el('small', '', ago(n.at))); b.append(face, w); if (n.channel) { b.append(glyph('monitor')); b.onclick = () => { navigator.vibrate?.(12); send({ t: 'goto', id: n.id }); }; } return b; }));
   }
 
   /* ---------- Table de sons ---------- */
@@ -169,24 +196,26 @@ export function makeHub({ dialog, send, slider, toast }) {
   }
   setInterval(() => { if (dialog.open && tab === 'video') send({ t: 'video', cmd: 'look' }); }, 3000);
 
-  const DRAW = { video: drawVideo, kick: drawKick, music: drawMusic, voice: drawVoice, twitch: drawTwitch, sounds: drawSounds, obs: drawObs };
+  const DRAW = { mixer: drawMixer, notes: drawNotes, video: drawVideo, kick: drawKick, music: drawMusic, voice: drawVoice, twitch: drawTwitch, sounds: drawSounds, obs: drawObs };
   function draw() {
-    if (!dialog.open) return; if (!ext[PANELS[tab]]) return dialog.close();
+    if (!dialog.open) return; if (PANELS[tab] && !ext[PANELS[tab]]) return dialog.close();
     dialog.querySelector('h2').textContent = NAMES[tab]; DRAW[tab]();
   }
-  setInterval(() => { if (dialog.open && ['obs', 'twitch', 'kick', 'video'].includes(tab)) draw(); }, 1000);
+  setInterval(() => { if (dialog.open && ['obs', 'twitch', 'kick', 'video', 'notes'].includes(tab)) draw(); }, 1000);
   return {
     open(p) {
-      if (!ext[PANELS[p]]) return toast(`Active l'extension ${EXTENSIONS[PANELS[p]]} sur le PC, dans Extensions`, true);
-      tab = p; if (!dialog.open) dialog.showModal(); body.scrollTop = 0; if (p === 'music') { open = song = null; titles.clear(); askMusic(); } if (p === 'video') send({ t: 'video', cmd: 'look' }); draw();
+      if (PANELS[p] && !ext[PANELS[p]]) return toast(`Active l'extension ${EXTENSIONS[PANELS[p]]} sur le PC, dans Extensions`, true);
+      tab = p; if (!dialog.open) dialog.showModal(); body.scrollTop = 0; if (p === 'music') { open = song = null; titles.clear(); if (what === 'search') what = 'playlists'; query = ''; body.dataset.kind = ''; askMusic(); } if (p === 'mixer') { apps = null; body.dataset.kind = ''; send({ t: 'mixer' }); } if (p === 'notes') send({ t: 'notes', on: true }); if (p === 'video') send({ t: 'video', cmd: 'look' }); draw();
     },
     // Nouveau titre : la file avance, on la relit sans vider l'écran
     song(key) { if (key === playing) return; playing = key; if (dialog.open && tab === 'music' && what === 'queue') setTimeout(() => { if (dialog.open && tab === 'music' && what === 'queue') send({ t: 'library', what }); }, 1200); },
     // L'accord vient d'être donné sur le PC : la liste arrive toute seule
     spotify(s) { if (s?.follows && lib.artists?.scope) { lib.artists = null; if (dialog.open && tab === 'music' && what === 'artists') { askMusic(); draw(); } } },
     video(v) { vid = v ?? null; vidAt = Date.now(); if (tab === 'video') draw(); },
+    sound(v, muted) { level = { v: v >= 0 ? v : 0, muted: !!muted }; if (dialog.open && tab === 'mixer') draw(); },
+    forget(uri) { titles.delete(uri); },
     setExt(e) { ext = e ?? {}; draw(); },
-    got(m) { if (m.t === 'videovol') { vidVol = m.v; if (tab === 'video') draw(); return; } if (m.t === 'kick') { kk = m; kkAt = Date.now(); if (tab === 'kick') draw(); return; } if (m.t === 'sounds') { sounds = m; soundsAt = Date.now(); } if (m.t === 'twitch') { tw = m; twAt = Date.now(); } if (m.t === 'loved') { for (const l of [lib.queue?.list ?? [], ...[...titles.values()].map((x) => x.list)]) l.forEach((x) => { if (x.uri === m.uri) x.liked = m.on; }); body.querySelectorAll('.love').forEach((b) => b.dataset.uri === m.uri && showLove(b, m.on)); return; }
+    got(m) { if (m.t === 'mixer') { apps = m.apps; if (tab === 'mixer') draw(); return; } if (m.t === 'notes') { notes = { on: m.on, list: m.list }; if (tab === 'notes') draw(); return; } if (m.t === 'note') { notes = { on: true, list: [m.note, ...notes.list].slice(0, 30) }; if (tab === 'notes') draw(); return; } if (m.t === 'library' && m.what === 'search' && m.q !== query) return; if (m.t === 'videovol') { vidVol = m.v; if (tab === 'video') draw(); return; } if (m.t === 'kick') { kk = m; kkAt = Date.now(); if (tab === 'kick') draw(); return; } if (m.t === 'sounds') { sounds = m; soundsAt = Date.now(); } if (m.t === 'twitch') { tw = m; twAt = Date.now(); } if (m.t === 'loved') { for (const l of [lib.queue?.list ?? [], lib.search?.list ?? [], ...[...titles.values()].map((x) => x.list)]) l.forEach((x) => { if (x.uri === m.uri) x.liked = m.on; }); body.querySelectorAll('.love').forEach((b) => b.dataset.uri === m.uri && showLove(b, m.on)); return; }
       if (m.t === 'tracks') { const x = titles.get(m.uri), had = x?.list.length; if (!x || m.offset !== x.next) return; x.wait = false; if (m.error) x.error = m.error; else { x.list.push(...m.list); x.next = m.next; } const box = [...body.querySelectorAll('.plist')].find((b) => b.dataset.uri === m.uri); if (box) fillTracks(box, had); return; } if (m.t === 'library') lib[m.what] = m; if (m.t === 'chat') return gotChat(m); if ({ sounds: 'sounds', twitch: 'twitch', library: 'music' }[m.t] === tab) draw(); if (m.t === 'voice') { voice = m; if (tab === 'voice') draw(); } if (m.t === 'obs') { obs = m; obsAt = Date.now(); if (tab === 'obs') draw(); } },
   };
 }

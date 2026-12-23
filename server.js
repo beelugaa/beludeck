@@ -79,7 +79,7 @@ export function createDeck({ wordPauses = [6000, 15000, 40000], english = false,
   let version = ''; try { version = fs.readFileSync(path.join(ROOT, 'version.txt'), 'utf8').trim(); } catch { /* sans numéro */ }
   const ext = () => store.data.settings.ext;
   const layout = () => ({ t: 'layout', version, look: store.data.look, remote: store.data.settings.remote, buttons: publicButtons(store.data.buttons, store.data.logos, ext()), ext: ext() });
-  const discord = new DiscordLink({ file: path.join(dataDir, 'discord.json'), onChange: () => push(true), onVoice: () => tellVoice(), ...discordOptions });
+  const discord = new DiscordLink({ file: path.join(dataDir, 'discord.json'), onChange: () => push(true), onVoice: () => tellVoice(), onNote: (n) => { if (ext().discord) for (const w of wss.clients) if (w.notes) send(w, { t: 'note', note: n }); }, ...discordOptions });
   const obs = new ObsLink({ file: path.join(dataDir, 'obs.json'), onChange: () => { push(true); all(obsView()); }, ...obsOptions });
   let ids = {}; try { ids = JSON.parse(fs.readFileSync(path.join(ROOT, 'update.json'), 'utf8')); } catch { /* sans identifiant fourni */ }
   const spotify = new SpotifyLink({ file: path.join(dataDir, 'spotify.json'), onChange: () => push(true), ...spotifyOptions });
@@ -221,7 +221,11 @@ export function createDeck({ wordPauses = [6000, 15000, 40000], english = false,
     hush: () => { needs('sounds'); return player?.stop(); },
     twitch: async (m, ws) => { const text = await perform(cleanAction({ type: 'twitch', cmd: m.cmd, title: m.title, game: m.game, text: m.text }), ctx); send(ws, { t: 'done', ok: true, id: 'twitch', ...(text && { text }) }); },
     like: async (m, ws) => { needs('spotify'); send(ws, { t: 'done', ok: true, text: await spotify.like() }); },
-    library: async (m, ws) => { needs('spotify'); const what = ['queue', 'artists'].includes(m.what) ? m.what : 'playlists'; try { const [list, likes] = await Promise.all([spotify[what](), what === 'playlists' ? spotify.saved() : null]); send(ws, { t: 'library', what, list, ...(likes && { likes }) }); } catch (e) { send(ws, { t: 'library', what, error: e.message, ...(e.status === 'scope' && { scope: true }) }); } },
+    library: async (m, ws) => { needs('spotify'); if (m.what === 'search') { const q = String(m.q ?? ''); try { return send(ws, { t: 'library', what: 'search', q, ...(await spotify.search(q)) }); } catch (e) { return send(ws, { t: 'library', what: 'search', q, error: e.message }); } }
+      const what = ['queue', 'artists'].includes(m.what) ? m.what : 'playlists'; try { const [list, likes] = await Promise.all([spotify[what](), what === 'playlists' ? spotify.saved() : null]); send(ws, { t: 'library', what, list, ...(likes && { likes }) }); } catch (e) { send(ws, { t: 'library', what, error: e.message, ...(e.status === 'scope' && { scope: true }) }); } },
+    next: async (m, ws) => { needs('spotify'); await spotify.next(String(m.uri)); send(ws, { t: 'done', ok: true, text: "Ajouté à la file d'attente" }); },
+    mylists: async (m, ws) => { needs('spotify'); try { send(ws, { t: 'mylists', list: (await spotify.mine()).map(({ uri, title, img, n }) => ({ uri, title, img, n })) }); } catch (e) { send(ws, { t: 'mylists', error: e.message, ...(e.status === 'scope' && { scope: true }) }); } },
+    addto: async (m, ws) => { needs('spotify'); send(ws, { t: 'done', ok: true, text: await spotify.addTo(String(m.list), String(m.uri ?? '')) }); },
     // Accord en plus demandé par Spotify : la page s'ouvre sur le PC, c'est là qu'on accepte
     spotifyok: async (m, ws) => { needs('spotify'); if (!spotify.linked) throw new Error('Relie ton compte Spotify sur le PC, dans Extensions'); await win.run('open', [spotify.begin(spotify.keys.id, spotifyBack()), ''], 20000); send(ws, { t: 'done', ok: true, text: 'Accepte la demande sur ton PC, dans le navigateur' }); },
     playlist: async (m, ws) => { needs('spotify'); const uri = String(m.uri); if (m.how === 'mix') { if (!/^spotify:playlist:\w+$/.test(uri)) throw new Error('Playlist inconnue'); await win.run('open', [uri, ''], 20000); return send(ws, { t: 'done', ok: true, text: 'Playlist ouverte sur le PC. Clique sur « Mixer » dans Spotify.' }); } if (!(await spotify.play(uri, { ...(typeof m.shuffle === 'boolean' && { shuffle: m.shuffle }), ...(m.at && { at: String(m.at) }) }))) await win.run('open', [uri === LIKES ? 'spotify:collection:tracks' : uri, ''], 20000); send(ws, { t: 'done', ok: true, text: uri.startsWith('spotify:playlist:') ? 'Playlist lancée' : 'Lecture lancée' }); },
@@ -252,10 +256,19 @@ export function createDeck({ wordPauses = [6000, 15000, 40000], english = false,
       const choose = async () => { const [ok, ...seen] = (await slowWin.run('pickscreen', [discordApp, screen], 40000)).split('\n'); if (ok === 'ok') return true; fs.writeFile(path.join(dataDir, 'partage-ecran.txt'), seen.join('\n'), () => {}); return false; };
       send(ws, { t: 'done', ok: true, text: await discord.share(m.how === 'stop' ? 0 : pick || screen ? undefined : pid, screen ? choose : null, screen ? () => slowWin.run('pickready', [discordApp], 40000) : null) });
     },
+    // Notifications Discord : seulement pour les appareils qui les demandent. « ask » : l'interrupteur vient d'être touché.
+    notes: async (m, ws) => {
+      if (!m.on) { ws.notes = false; return; } if (!ext().discord) { if (m.ask) needs('discord'); return; }
+      const tell = () => send(ws, { t: 'notes', on: !!discord.keys?.notes, list: discord.keys?.notes ? discord.notes : [] });
+      if (!discord.keys?.notes) { if (!m.ask) return tell(); if (discord.ready) { send(ws, { t: 'done', ok: true, text: 'Accepte la demande dans Discord, sur le PC' }); win.run('front', [discordApp]).catch(() => {}); } try { await discord.allow('notes'); } catch (e) { tell(); throw e; } }
+      ws.notes = true; tell();
+    },
+    goto: async (m, ws) => { needs('discord'); await discord.goTo(String(m.id)); await win.run('front', [discordApp]).catch(() => {}); send(ws, { t: 'done', ok: true, text: 'Ouvert sur le PC' }); },
     person: (m) => { needs('discord'); const id = String(m.id); return m.mute === undefined ? latest(`voix ${id}`, Math.round(num(m.v, 0, 200)), newest, (volume) => discord.person(id, { volume })) : discord.person(id, { mute: !!m.mute }); },
     look: (m, ws) => { const { size, ...l } = Object(m.look); if (size !== undefined && !store.setSize(ws.deviceId, size)) l.size = size; if (size !== undefined) tellScreens(); store.setLook(l); all(layout()); all({ t: 'sync' }); },
     arrange: (m) => { store.arrange(m.id, { size: m.size, cols: m.cols, at: m.at }); all(layout()); all({ t: 'sync' }); },
-    mixer: async (m, ws) => send(ws, { t: 'mixer', apps: (await win.run('mixer')).split('\n').filter(Boolean).map((l) => { const [name, v, mu] = l.split('\t'); const n = name.toLowerCase(); if (!store.data.logos[n] && !noLogo.has(n) && !heard.has(n)) { heard.add(n); findLogos(); } return { name, volume: Number(v), muted: mu === '1', icon: store.data.logos[n] ?? null }; }) }),
+    appmute: async (m) => { await win.run('appvolume', [processName(m.p), 'mute', '0']); },
+    mixer: async (m, ws) => send(ws, { t: 'mixer', apps: (await win.run('mixer')).split('\n').filter(Boolean).map((l) => { const [name, v, mu, nice] = l.split('\t'); const n = name.toLowerCase(); if (!store.data.logos[n] && !noLogo.has(n) && !heard.has(n)) { heard.add(n); findLogos(); } return { name, label: nice?.trim().slice(0, 40) || name[0].toUpperCase() + name.slice(1), volume: Number(v), muted: mu === '1', icon: store.data.logos[n] ?? null }; }) }),
   };
   const remote = {
     move: (m) => latest('move', [num(m.x, -2000, 2000), num(m.y, -2000, 2000)], (a, b) => [a[0] + b[0], a[1] + b[1]], ([x, y]) => win.run('move', [Math.round(x), Math.round(y)])),

@@ -38,6 +38,7 @@
   <div id="arrange"><p></p><div class="sizes"></div><div class="duo"><button class="wide" type="button" data-go="-1,0" aria-label="Vers la gauche"></button><button class="wide" type="button" data-go="0,-1" aria-label="Vers le haut"></button><button class="wide" type="button" data-go="0,1" aria-label="Vers le bas"></button><button class="wide" type="button" data-go="1,0" aria-label="Vers la droite"></button><button class="wide strong" type="button" id="doneEdit">Terminé</button></div></div>
 </main>
 <div id="lost" role="status" hidden><b>PC introuvable</b><span>Vérifie que Belu'Deck est ouvert et que tu es sur le même Wi-Fi.</span></div>
+<button id="note" type="button" hidden><span class="face"></span><span><b></b><span></span></span></button>
 <div id="toast" role="status" hidden></div>
 <dialog id="player" aria-label="Lecteur Spotify">
   <span class="back" aria-hidden="true"></span>
@@ -46,14 +47,14 @@
   <button id="listBtn" class="round" type="button" aria-label="Playlists et file d'attente" hidden></button>
   <div class="cover"></div>
   <div class="info">
-    <div class="head"><h2></h2><p></p><button id="likeBtn" class="round" type="button" aria-label="Liker ce titre" hidden></button></div>
+    <div class="head"><h2></h2><p></p><button id="likeBtn" class="round" type="button" aria-label="Liker ce titre" hidden></button><button id="addBtn" class="round" type="button" aria-label="Ajouter à une playlist" hidden></button></div>
     <div class="ctrl"><div id="seek" class="slider thin"></div><div class="times"><span></span><span></span></div>
     <div class="transport"></div></div>
   </div>
   <div id="lyrics"><div class="roll"></div></div>
 </dialog>
 <dialog id="hub" class="sheet" aria-labelledby="hubTitle"><div class="top"><h2 id="hubTitle"></h2><button class="round shut" type="button" aria-label="Fermer"></button></div><div class="body"></div></dialog>
-<dialog id="mixer" class="sheet"><h2>Volume des applis</h2><div class="list"></div><button class="wide shut" type="button">Fermer</button></dialog>
+<dialog id="choose" class="sheet" aria-labelledby="chooseTitle"><div class="top"><h2 id="chooseTitle">Ajouter à une playlist</h2><button class="round shut" type="button" aria-label="Fermer"></button></div><div class="list"></div></dialog>
 <dialog id="settings" class="sheet" aria-labelledby="setTitle"><div class="top"><h2 id="setTitle">Réglages</h2><button class="round shut" type="button" aria-label="Fermer"></button></div>
   <button id="edit" class="wide strong" type="button">Modifier les boutons</button>
   <h3>Apparence, aussi sur le PC</h3>
@@ -64,6 +65,8 @@
   <div class="group"><label class="line">Musique<input type="checkbox" role="switch" data-set="music"></label>
   <label class="line">Volume<input type="checkbox" role="switch" data-set="volume"></label>
   <label class="line">Dossier selon l'appli ouverte sur le PC<input type="checkbox" role="switch" data-set="auto"></label>
+  <label class="line" id="noteLine" hidden>Notifications Discord<input id="noteOn" type="checkbox" role="switch"></label>
+  <button id="noteList" class="line" type="button" hidden>Voir les dernières notifications</button>
   <button id="addHome" class="line" type="button" hidden>Ajouter à l'écran d'accueil</button>
   <button id="full" class="line" type="button" hidden>Plein écran</button></div>
   <div class="group"><button id="logout" class="line out" type="button">Se déconnecter</button></div>

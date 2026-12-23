@@ -388,6 +388,9 @@ public static class Deck
         return DeviceName(next);
     }
 
+    // Vrai nom de l'appli (« Google Chrome »), pas celui du fichier
+    static string NiceName(Process p) { try { return Clean(p.MainModule.FileVersionInfo.FileDescription ?? ""); } catch { return ""; } }
+
     static string Mixer()
     {
         SortedDictionary<string, string> found = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -408,7 +411,7 @@ public static class Deck
                         if (found.ContainsKey(p.ProcessName)) continue;
                         float v; bool m;
                         ((ISimpleAudioVolume)s).GetMasterVolume(out v); ((ISimpleAudioVolume)s).GetMute(out m);
-                        found[p.ProcessName] = v.ToString("0.###", CultureInfo.InvariantCulture) + "\t" + (m ? "1" : "0");
+                        found[p.ProcessName] = v.ToString("0.###", CultureInfo.InvariantCulture) + "\t" + (m ? "1" : "0") + "\t" + NiceName(p);
                     }
                 }
                 catch (ArgumentException) { }

@@ -50,12 +50,12 @@ async function loadLogos() { try { const { logos } = await api('GET', 'logos'); 
 const change = () => { drawBoard(); save(); };
 
 /* ---------- Types de boutons ---------- */
-const SCREENS = [['music', 'Playlists et file d\'attente Spotify', 'list-music'], ['voice', 'Le salon vocal Discord', 'users'], ['twitch', 'Twitch et son chat', 'tv'], ['video', 'YouTube : la vidéo en cours', 'tv'], ['kick', 'Kick', 'tv'], ['sounds', 'La table de sons', 'audio-lines'], ['obs', 'OBS', 'video']];
+const SCREENS = [['music', 'Playlists et file d\'attente Spotify', 'list-music'], ['voice', 'Le salon vocal Discord', 'users'], ['twitch', 'Twitch et son chat', 'tv'], ['video', 'YouTube : la vidéo en cours', 'tv'], ['kick', 'Kick', 'tv'], ['mixer', 'Le volume de chaque appli', 'sliders-horizontal'], ['notes', 'Les notifications Discord', 'bell'], ['sounds', 'La table de sons', 'audio-lines'], ['obs', 'OBS', 'video']];
 const KINDS = [
   ['Musique Spotify', 'play', 'menthe', () => ({ type: 'media', target: 'spotify', cmd: 'playpause' }), 'Lecture'],
   ['Discord : micro, casque, raccrocher', 'mic', 'lilas', () => ({ type: 'discord', cmd: 'mute' }), 'Micro'],
   ['OBS : live, enregistrement, scènes', 'video', 'corail', () => ({ type: 'obs', cmd: 'record', name: '' }), 'Enregistrer'],
-  ["Écran complet d'une extension", 'layout-grid', 'ciel', () => ({ type: 'panel', show: SCREENS.find(([v]) => cfg.settings.ext[PANELS[v]])?.[0] ?? 'voice' }), 'Extensions'],
+  ["Écran complet d'une extension", 'layout-grid', 'ciel', () => ({ type: 'panel', show: SCREENS.find(([v]) => !PANELS[v] || cfg.settings.ext[PANELS[v]])?.[0] ?? 'voice' }), 'Extensions'],
   ['Twitch : clip, titre, message', 'tv', 'lilas', () => ({ type: 'twitch', cmd: 'clip', title: '', game: '', text: '' }), 'Clip'],
   ['YouTube : lecture, avance, vidéo suivante', 'play', 'corail', () => ({ type: 'video', cmd: 'playpause' }), 'Lecture vidéo'],
   ['Kick : titre, message', 'tv', 'menthe', () => ({ type: 'kick', cmd: 'title', title: '', game: '', text: '' }), 'Titre Kick'],
@@ -299,7 +299,7 @@ function actionFields(a, touch, redraw, setIcon = () => {}, b = null) {
     if (a.cmd === 'share') out.push(h('p', { className: 'hint', textContent: 'Sur le téléphone, tes boutons laissent la place aux applis ouvertes. Tu choisis, et ils reviennent.' }));
     if (!discord?.linked && a.cmd !== 'share') out.push(h('div', { className: 'field' }, h('p', { textContent: a.cmd === 'hangup' ? 'Demande de relier Discord.' : `Sans liaison, il envoie Ctrl + Alt + Maj + ${a.cmd === 'mute' ? 'M' : 'D'} : mets ce raccourci dans Discord. En reliant Discord, plus besoin, et le bouton montre si tu es coupé.` }), h('button', { type: 'button', className: 'plain', textContent: 'Relier Discord', onclick: openDiscord })));
   }
-  if (a.type === 'panel') choice('Ouvrir sur le téléphone', 'show', SCREENS.filter(([v]) => v === a.show || cfg.settings.ext[PANELS[v]]).map(([v, n]) => [v, n]), Object.fromEntries(SCREENS.map(([v, , i]) => [v, i])));
+  if (a.type === 'panel') choice('Ouvrir sur le téléphone', 'show', SCREENS.filter(([v]) => v === a.show || !PANELS[v] || cfg.settings.ext[PANELS[v]]).map(([v, n]) => [v, n]), Object.fromEntries(SCREENS.map(([v, , i]) => [v, i])));
   if (a.type === 'turn') { choice('Aller à', 'to', [['next', 'La page suivante'], ['prev', 'La page précédente']], { next: 'arrow-right', prev: 'arrow-left' }, 'Sur le téléphone, tu peux aussi glisser le doigt.'); if (b && ['Page suivante', 'Page précédente'].includes(b.label)) b.label = a.to === 'next' ? 'Page suivante' : 'Page précédente'; }
   if (a.type === 'preset') { const l = presets?.presets ?? []; out.push(field('Preset', select([['', 'Choisir'], ...l.map((p) => [p.id, p.name]), ...(a.id && !l.some((p) => p.id === a.id) ? [[a.id, `${a.name || 'Preset'} (supprimé)`]] : [])], a.id, (v) => { a.id = v; a.name = l.find((p) => p.id === v)?.name ?? ''; if (b?.action === a && a.name && (b.label === 'Preset' || l.some((p) => p.name === b.label))) b.label = a.name; touch(); redraw(); }), l.length ? 'Mets ce bouton dans chaque preset pour pouvoir revenir.' : 'Enregistre d\'abord un preset, en haut.')); if (!presets) readPresets().then(redraw); }
   if (a.type === 'video') { choice('Commande', 'cmd', [['playpause', 'Lecture ou pause'], ['next', 'Vidéo suivante'], ['prev', 'Vidéo précédente'], ['forward', 'Avancer de 10 s'], ['back', 'Reculer de 10 s'], ['open', 'Ouvrir YouTube']], { playpause: 'play', next: 'skip-forward', prev: 'skip-back', forward: 'rotate-cw', back: 'rotate-ccw', open: 'app-window' }); out.push(h('p', { className: 'hint', textContent: 'Marche même quand le navigateur est derrière ton jeu, et avec les autres sites de vidéo.' })); }

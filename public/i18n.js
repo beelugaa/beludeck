@@ -10,7 +10,7 @@ export const trName = (s) => (EN ? RECORD[s] ?? translate(s) : s);
 
 if (EN) {
   // Ce que l'utilisateur ou les autres ont écrit ne se traduit pas
-  const THEIRS = '.key .label, .now .words, #player .head h2, #player .head p, .roll:not(.note), .chat, .song .words b, .person b, .vtitle, .vby, textarea', NAMES = ['aria-label', 'placeholder', 'title', 'alt'], done = new WeakMap();
+  const THEIRS = '.key .label, .now .words, #player .head h2, #player .head p, .roll:not(.note), .chat, .song .words b, .person b, .vtitle, .vby, .vapps b, .nrow b, .ntext, #note, .pickone b, textarea', NAMES = ['aria-label', 'placeholder', 'title', 'alt'], done = new WeakMap();
   const text = (n) => {
     const s = n.data, el = n.parentElement; if (!s.trim() || done.get(n) === s || !el || /^(SCRIPT|STYLE)$/.test(el.tagName) || el.closest(THEIRS)) return;
     const word = RECORD[s.trim()], out = word && el.closest('#hub') ? word : translate(s); done.set(n, out); if (out !== s) n.data = out;
