@@ -7,18 +7,18 @@ const rnd = (a, b) => a + Math.random() * (b - a), one = (l) => l[Math.floor(Mat
 export function makeCat({ grid, allowed, playing }) {
   const el = document.createElement('canvas'); el.id = 'chat'; el.hidden = true; el.setAttribute('aria-hidden', 'true'); document.body.append(el);
   const c = el.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)'), rig = new Rig();
-  let on = null, x = 0, y = 0, unit = .5, box = 0, last = 0, frame = 0, turn = 0, idle = 0, still = 0, job = null, waits = [], resting = false, glance = null;
+  let on = null, x = 0, y = 0, unit = .5, box = 0, last = 0, frame = 0, turn = 0, idle = 0, still = 0, job = null, waits = [], resting = false, flying = false, glance = null;
 
   /* ---------- Places ---------- */
   const height = () => (grid.querySelector('.key:not(.small)') ?? grid.querySelector('.key'))?.getBoundingClientRect().height ?? 90;
-  function measure() { const h = Math.max(36, Math.min(92, height() * .48)); unit = h / 100; const b = Math.ceil(h * 3.4), d = Math.min(3, devicePixelRatio || 1); if (b !== box) { box = b; el.width = el.height = b * d; el.style.width = el.style.height = `${b}px`; c.setTransform(d, 0, 0, d, 0, 0); } }
+  function measure() { const h = Math.max(36, Math.min(104, height() * .54)); unit = h / 100; const b = Math.ceil(h * 3.4), d = Math.min(3, devicePixelRatio || 1); if (b !== box) { box = b; el.width = el.height = b * d; el.style.width = el.style.height = `${b}px`; c.setTransform(d, 0, 0, d, 0, 0); } }
   // Assis, il est dans le coin du haut du bouton, le seul endroit vide. Il marche sur le bord.
-  const spot = (k) => { const r = k.getBoundingClientRect(); return { x: r.left + 40 * unit, y: r.top + 86 * unit }; }, top = (k) => k.getBoundingClientRect().top + 5 * unit;
+  const spot = (k) => { const r = k.getBoundingClientRect(); return { x: r.left + 38 * unit, y: r.top + 80 * unit }; }, top = (k) => k.getBoundingClientRect().top + 5 * unit;
   const visible = (k) => { const r = k.getBoundingClientRect(), g = grid.getBoundingClientRect(); return r.width && r.top >= Math.max(0, g.top - 4) && r.bottom <= innerHeight + 4 && r.left >= -2 && r.right <= innerWidth + 2; };
   const keys = () => [...grid.querySelectorAll('.key')].filter(visible), find = (id) => (id ? grid.querySelector(`[data-id="${CSS.escape(id)}"]`) : null);
 
   /* ---------- Temps : tout avance avec l'image affichée, et s'arrête dès qu'il a autre chose à faire ---------- */
-  function begin(fn) { const mine = ++turn; waits = []; job = null; resting = false; glance = null; const ok = () => { if (mine !== turn) throw STOP; };
+  function begin(fn) { const mine = ++turn; waits = []; job = null; resting = flying = false; glance = null; const ok = () => { if (mine !== turn) throw STOP; };
     fn({ wait: async (s) => { ok(); await new Promise((r) => waits.push({ s, r })); ok(); }, during: async (s, each) => { ok(); await new Promise((r) => { let t = 0; job = (dt) => { t += dt; each(Math.min(1, t / s), dt, t); if (t >= s) { job = null; r(); } }; }); ok(); }, until: async (each) => { ok(); await new Promise((r) => { job = (dt) => { if (each(dt)) { job = null; r(); } }; }); ok(); }, ok }).catch((e) => { if (e !== STOP) throw e; }); }
   const aim = (to) => { if (Math.abs(to - x) > 3) rig.want = to > x ? 1 : -1; };
   const dust = (n, way = 0) => { for (let i = 0; i < n; i++) rig.puff('dust', x + rnd(-16, 16) * unit, y - 2, (rnd(-60, 60) - way * 40) * unit, rnd(-34, -6) * unit, rnd(.35, .6), unit * rnd(1.4, 2.4)); };
@@ -30,20 +30,20 @@ export function makeCat({ grid, allowed, playing }) {
     // L'élan : il se ramasse, et remue l'arrière-train quand il prend son temps
     rig.to('crouch', quick ? 34 : 14, { lookY: dy < 0 ? -1 : 1, lookX: .6 });
     if (quick) await z.wait(.075); else { const w = far > 160 ? .62 : .32; await z.during(w, (t, _, s) => { rig.goal.hx = POSES.crouch.hx + Math.sin(s * 30) * 2.3 * Math.sin(t * Math.PI); rig.goal.hy = POSES.crouch.hy - Math.abs(Math.sin(s * 15)) * 1.6; }); }
-    dust(2, Math.sign(dx)); const T = Math.min(quick ? .5 : .66, .27 + far * .00062), up = Math.min(150, 42 + far * .2) * unit, peak = Math.min(sy, to.y) - up, a = Math.sqrt(sy - peak), b = Math.sqrt(to.y - peak), m = a / (a + b); let kind = '';
+    dust(2, Math.sign(dx)); const T = Math.min(quick ? .5 : .66, .27 + far * .00062), up = Math.min(150, 42 + far * .2) * unit, peak = Math.min(sy, to.y) - up, a = Math.sqrt(sy - peak), b = Math.sqrt(to.y - peak), m = a / (a + b); let kind = ''; flying = true;
     await z.during(T, (t) => {
       x = mix(sx, to.x, t); const v = t < m ? (m - t) / m : -(t - m) / (1 - m); y = t < m ? mix(sy, peak, 1 - v * v) : mix(peak, to.y, v * v);
       const next = t < .36 ? 'leap' : t < .62 ? 'tuck' : 'reach'; if (next !== kind) rig.to(kind = next, 22); rig.goal.rot = v * -.42 * Math.min(1, far / 90); rig.goal.sy = 1 + Math.abs(v) * .07; rig.goal.sx = 1 - Math.abs(v) * .04;
     });
-    x = to.x; y = to.y; rig.to('land', 40); rig.bump(Math.min(5.6, 2.6 + far * .01)); dust(far > 110 ? 5 : 3); await z.wait(.11);
+    x = to.x; y = to.y; flying = false; rig.to('land', 40); rig.bump(Math.min(5.6, 2.6 + far * .01)); dust(far > 110 ? 5 : 3); await z.wait(.11);
   }
   async function walk(z, to) {
-    aim(to); await z.wait(Math.abs(rig.want - rig.face) > .5 ? .16 : 0); const far = Math.abs(to - x) / unit, run = far > 330 && Math.random() < .6, max = run ? 300 : 92, way = Math.sign(to - x); let v = 0, step = 0; rig.to('stand', 13, run ? { earL: -.3, earR: -.1, ey: -46 } : {});
+    aim(to); await z.wait(Math.abs(rig.want - rig.face) > .5 ? .16 : 0); const far = Math.abs(to - x) / unit, run = far > 190 && Math.random() < .75, max = run ? 158 : 78, way = Math.sign(to - x); let v = 0, step = 0; rig.to('stand', 13, run ? { ey: -47, ex: 29 } : {});
     await z.until((dt) => {
-      const left = Math.abs(to - x) / unit, soft = run ? 620 : 240; v = Math.min(v + soft * dt, max, Math.sqrt(2 * soft * left) + 6); const d = Math.min(left, v * dt); x += way * d * unit; rig.moved = d; rig.gait = Math.min(run ? 2 : 1, v / 40);
-      step += d; if (step > (run ? 60 : 130)) { step = 0; rig.puff('dust', x - way * 20 * unit, y - 2, -way * 26 * unit, -12 * unit, .45, unit * 1.7); } return left < .6;
+      const left = Math.abs(to - x) / unit, soft = run ? 260 : 210; v = Math.min(v + soft * dt, max, Math.sqrt(2 * soft * left) + 6); const d = Math.min(left, v * dt); x += way * d * unit; rig.moved = d; rig.gait = Math.min(run ? 2 : 1, v / (run ? 52 : 40));
+      step += d; if (step > (run ? 95 : 140)) { step = 0; rig.puff('dust', x - way * 20 * unit, y - 2, -way * 26 * unit, -12 * unit, .45, unit * 1.7); } return left < .6;
     });
-    rig.gait = 0; rig.moved = 0; rig.to('stand', 14); if (run) { rig.bump(1.6); dust(3, -way); }
+    rig.gait = 0; rig.moved = 0; rig.to('stand', 14); if (run) { rig.bump(1.1); dust(2, -way); }
   }
   const sit = async (z, speed = 9) => { rig.to('sit', speed); await z.wait(.22); };
   const bored = {
@@ -97,7 +97,7 @@ export function makeCat({ grid, allowed, playing }) {
     for (let s = 0; s < 2; s++) { const h = dt / 2; job?.(h); rig.update(h, rig.moved ?? 0); rig.moved = 0; } if (glance !== null && (glance -= dt) <= 0) glance = null;
     for (const w of waits.splice(0)) { w.s -= dt; if (w.s <= 0) w.r(); else waits.push(w); }
     if (resting && idle > IDLE && !calm.matches && rig.p.eye > .3) begin(stroll);
-    c.clearRect(0, 0, box, box); c.save(); c.translate(box / 2, box * .72); c.save(); c.scale(unit, unit); rig.draw(c); c.restore(); c.translate(-x, -y); rig.particles(c); c.restore(); el.style.transform = `translate(${(x - box / 2).toFixed(2)}px, ${(y - box * .72).toFixed(2)}px)`;
+    rig.ground += ((flying ? 0 : 1) - rig.ground) * Math.min(1, dt * 14); c.clearRect(0, 0, box, box); c.save(); c.translate(box / 2, box * .72); c.save(); c.scale(unit, unit); rig.draw(c); c.restore(); c.translate(-x, -y); rig.particles(c); c.restore(); el.style.transform = `translate(${(x - box / 2).toFixed(2)}px, ${(y - box * .72).toFixed(2)}px)`;
   }
   const start = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
   const busy = () => { idle = 0; if (rig.p.eye < .3 && resting) { rig.bump(1.4); } still = 0; };
