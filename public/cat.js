@@ -1,78 +1,115 @@
-// Le chat du deck : il saute sur le dernier bouton touché, et se balade quand personne ne touche à rien.
-// Dessin original, en SVG. Il ne reçoit jamais les appuis, donc il ne gêne aucun bouton.
-const WAIT = 20000, OUT = '#3b1d12', FUR = '#ff9d4d', DARK = '#e2742a', PALE = '#ffe9cf', PINK = '#ff9aa2', CAN = '#35d07f';
-const line = `stroke="${OUT}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"`;
-const HEAD = `<g class="tete">
-  <path d="M17 40C15 10 34 3 52 3s37 7 35 37" fill="none" stroke="${OUT}" stroke-width="8.500"/><path d="M17 40C15 10 34 3 52 3s37 7 35 37" fill="none" stroke="#f4f4f4" stroke-width="3.600"/>
-  <path d="M22 34 20 9q1-5 6-2l17 12z" fill="${FUR}" ${line}/><path d="M27 26l-1-11 9 7z" fill="${PINK}"/>
-  <path d="M82 34 84 9q-1-5-6-2L61 19z" fill="${FUR}" ${line}/><path d="M77 26l1-11-9 7z" fill="${PINK}"/>
-  <path d="M52 15c22 0 36 12 36 29 0 16-15 25-36 25S16 60 16 44c0-17 14-29 36-29z" fill="${FUR}" ${line}/>
-  <path d="M46 17v9M52 16v12M58 17v9" stroke="${DARK}" stroke-width="4.4" stroke-linecap="round"/>
-  <path d="M52 47c9 0 16 5 16 11 0 7-7 9.400-16 9.400S36 65 36 58c0-6 7-11 16-11z" fill="${PALE}"/>
-  <g class="yeux" fill="${OUT}"><ellipse cx="35" cy="44" rx="5.400" ry="6.600"/><ellipse cx="69" cy="44" rx="5.400" ry="6.600"/><g fill="#fff"><circle cx="37" cy="41.500" r="2.200"/><circle cx="71" cy="41.500" r="2.200"/></g></g>
-  <g class="dodo" fill="none" ${line}><path d="M29 45q6 5 12 0M63 45q6 5 12 0"/></g>
-  <circle cx="26" cy="54" r="4.200" fill="${PINK}" opacity=".75"/><circle cx="78" cy="54" r="4.200" fill="${PINK}" opacity=".75"/>
-  <path d="M49 51.500h6l-3 3.400z" fill="${OUT}"/><path d="M45 57.500q3.500 4 7 0 3.500 4 7 0" fill="none" ${line} style="stroke-width:2.600"/>
-  <rect x="8" y="33" width="13" height="23" rx="6.500" fill="${CAN}" ${line}/><rect x="83" y="33" width="13" height="23" rx="6.500" fill="${CAN}" ${line}/></g>`;
-const SIT = `<g class="assis"><path class="queue" d="M76 98c20 4 28-10 21-22-3-5-10-2-8 4" fill="none" stroke="${OUT}" stroke-width="13" stroke-linecap="round"/><path class="queue" d="M76 98c20 4 28-10 21-22-3-5-10-2-8 4" fill="none" stroke="${FUR}" stroke-width="6.800" stroke-linecap="round"/>
-  <path d="M52 56c19 0 29 18 29 33 0 12-8 16-29 16s-29-4-29-16c0-15 10-33 29-33z" fill="${FUR}" ${line}/><path d="M52 68c10 0 15 9 15 19s-5 15-15 15-15-5-15-15 5-19 15-19z" fill="${PALE}"/>
-  <path d="M24 84h8M25 91h6M80 84h-8M79 91h-6" stroke="${DARK}" stroke-width="4" stroke-linecap="round"/>
-  <g fill="${PALE}" ${line}><ellipse cx="41" cy="102" rx="9" ry="6"/><ellipse cx="63" cy="102" rx="9" ry="6"/></g></g>`;
-// Quatre pattes : celles de derrière sont plus sombres, et chacune a son moment dans le pas
-const leg = (x, n, far) => `<g class="patte p${n}"><path d="M${x} 80v20" stroke="${OUT}" stroke-width="15" stroke-linecap="round"/><path d="M${x} 80v19" stroke="${far ? DARK : FUR}" stroke-width="8.400" stroke-linecap="round"/><path d="M${x} 99.500h3" stroke="${OUT}" stroke-width="14" stroke-linecap="round"/><path d="M${x} 99.500h3" stroke="${PALE}" stroke-width="7.400" stroke-linecap="round"/></g>`;
-const WALK = `<g class="marche"><g class="pouf" fill="#fff"><circle cx="4" cy="103" r="4"/><circle cx="-4" cy="100" r="2.600"/></g><path class="queue" d="M14 74C-4 68-7 52 3 42" fill="none" stroke="${OUT}" stroke-width="13" stroke-linecap="round"/><path class="queue" d="M14 74C-4 68-7 52 3 42" fill="none" stroke="${FUR}" stroke-width="6.800" stroke-linecap="round"/>
-  ${leg(32, 2, true)}${leg(62, 1, true)}<g class="corps"><rect x="8" y="53" width="78" height="35" rx="17.500" fill="${FUR}" ${line}/><path d="M24 55.500v9M35 55v11M46 55.500v9" stroke="${DARK}" stroke-width="4.400" stroke-linecap="round"/><path d="M26 85q21 4 42 0" stroke="${PALE}" stroke-width="5" fill="none" stroke-linecap="round"/></g>${leg(20, 1)}${leg(73, 2)}</g>`;
-const DRAW = `<svg viewBox="-12 -4 128 114" aria-hidden="true"><g class="saut">${SIT}${WALK}${HEAD}<g class="zzz" fill="#fff" font-weight="800"><text x="92" y="22" font-size="15">z</text><text x="102" y="8" font-size="11">z</text></g><g class="notes" fill="${CAN}"><path d="M99 26a4 3.400 0 1 1-3-3.200V8l9-2v5l-6 1.400z"/></g></g></svg>`;
+// La vie du chat : où il va et ce qu'il fait. Son dessin est dans cat-rig.js.
+// Il ne reçoit jamais les appuis, donc il ne gêne aucun bouton.
+import { Rig, POSES, ease } from './cat-rig.js';
+const IDLE = 20, SLEEPY = 240, STOP = Symbol('stop');
+const rnd = (a, b) => a + Math.random() * (b - a), one = (l) => l[Math.floor(Math.random() * l.length)], mix = (a, b, t) => a + (b - a) * t;
 
 export function makeCat({ grid, allowed, playing }) {
-  const el = document.createElement('div'); el.id = 'chat'; el.hidden = true; el.innerHTML = DRAW; document.body.append(el);
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), rnd = (n) => Math.floor(Math.random() * n), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  let on = null, pos = null, out = false, run = 0, idle = 0, awake = Date.now();
-  const size = () => { const k = grid.querySelector('.key:not(.small)') ?? grid.querySelector('.key'); return Math.max(34, Math.min(86, (k?.getBoundingClientRect().height ?? 90) * .46)); };
-  // Assis, il est dans le coin du haut du bouton, le seul endroit vide. Il marche sur le bord. x est son milieu, y ses pattes.
-  const spot = (k) => { const r = k.getBoundingClientRect(), s = size(); return { x: r.left + s * .42, y: r.top + s * .84 }; };
-  const edge = (k, x) => { const r = k.getBoundingClientRect(); return { x: x ?? r.left + r.width * (.25 + Math.random() * .5), y: r.top + size() * .12 }; };
+  const el = document.createElement('canvas'); el.id = 'chat'; el.hidden = true; el.setAttribute('aria-hidden', 'true'); document.body.append(el);
+  const c = el.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)'), rig = new Rig();
+  let on = null, x = 0, y = 0, unit = .5, box = 0, last = 0, frame = 0, turn = 0, idle = 0, still = 0, job = null, waits = [], resting = false, glance = null;
+
+  /* ---------- Places ---------- */
+  const height = () => (grid.querySelector('.key:not(.small)') ?? grid.querySelector('.key'))?.getBoundingClientRect().height ?? 90;
+  function measure() { const h = Math.max(36, Math.min(92, height() * .48)); unit = h / 100; const b = Math.ceil(h * 3.4), d = Math.min(3, devicePixelRatio || 1); if (b !== box) { box = b; el.width = el.height = b * d; el.style.width = el.style.height = `${b}px`; c.setTransform(d, 0, 0, d, 0, 0); } }
+  // Assis, il est dans le coin du haut du bouton, le seul endroit vide. Il marche sur le bord.
+  const spot = (k) => { const r = k.getBoundingClientRect(); return { x: r.left + 40 * unit, y: r.top + 86 * unit }; }, top = (k) => k.getBoundingClientRect().top + 5 * unit;
   const visible = (k) => { const r = k.getBoundingClientRect(), g = grid.getBoundingClientRect(); return r.width && r.top >= Math.max(0, g.top - 4) && r.bottom <= innerHeight + 4 && r.left >= -2 && r.right <= innerWidth + 2; };
   const keys = () => [...grid.querySelectorAll('.key')].filter(visible), find = (id) => (id ? grid.querySelector(`[data-id="${CSS.escape(id)}"]`) : null);
-  const css = (p) => { const s = size(); return `translate(${(p.x - s / 2).toFixed(1)}px, ${(p.y - s * .94).toFixed(1)}px)`; };
-  function put(p) { pos = p; const s = size(); el.style.width = `${s}px`; el.style.transform = css(p); }
-  function now() { const r = el.getBoundingClientRect(), s = size(); return r.width ? { x: r.left + s / 2, y: r.top + s * .94 } : pos; }
-  const mood = (m) => { el.dataset.m = m; };
-  // Un déplacement s'arrête net dès qu'un autre commence
-  async function move(to, how, mine) {
-    const from = now(); el.getAnimations().forEach((a) => a.cancel()); put(from); el.classList.toggle('gauche', to.x < from.x - 2);
-    const far = Math.hypot(to.x - from.x, to.y - from.y), top = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - Math.min(90, 26 + far * .22) };
-    mood(how); const steps = how === 'marche' ? [from, to] : Array.from({ length: 13 }, (_, i) => { const t = i / 12, u = 1 - t; return { x: u * u * from.x + 2 * u * t * top.x + t * t * to.x, y: u * u * from.y + 2 * u * t * top.y + t * t * to.y }; });
-    const a = el.animate(steps.map((p) => ({ transform: css(p) })), { duration: how === 'marche' ? Math.max(500, far * 15) : Math.min(620, 300 + far * .5), easing: how === 'marche' ? 'linear' : 'cubic-bezier(.35, 0, .55, 1)' });
-    try { await a.finished; } catch { return false; } if (mine !== run) return false; put(to); return true;
+
+  /* ---------- Temps : tout avance avec l'image affichée, et s'arrête dès qu'il a autre chose à faire ---------- */
+  function begin(fn) { const mine = ++turn; waits = []; job = null; resting = false; glance = null; const ok = () => { if (mine !== turn) throw STOP; };
+    fn({ wait: async (s) => { ok(); await new Promise((r) => waits.push({ s, r })); ok(); }, during: async (s, each) => { ok(); await new Promise((r) => { let t = 0; job = (dt) => { t += dt; each(Math.min(1, t / s), dt, t); if (t >= s) { job = null; r(); } }; }); ok(); }, until: async (each) => { ok(); await new Promise((r) => { job = (dt) => { if (each(dt)) { job = null; r(); } }; }); ok(); }, ok }).catch((e) => { if (e !== STOP) throw e; }); }
+  const aim = (to) => { if (Math.abs(to - x) > 3) rig.want = to > x ? 1 : -1; };
+  const dust = (n, way = 0) => { for (let i = 0; i < n; i++) rig.puff('dust', x + rnd(-16, 16) * unit, y - 2, (rnd(-60, 60) - way * 40) * unit, rnd(-34, -6) * unit, rnd(.35, .6), unit * rnd(1.4, 2.4)); };
+  const heart = () => { for (let i = 0; i < 3; i++) rig.puff('heart', x + rnd(-14, 26) * unit, y - 92 * unit, rnd(-14, 14) * unit, rnd(-52, -34) * unit, rnd(.9, 1.4), unit * rnd(1.5, 2.3)); };
+
+  /* ---------- Gestes ---------- */
+  async function jump(z, to, quick) {
+    aim(to.x); const dx = to.x - x, dy = to.y - y, far = Math.hypot(dx, dy) / unit, sx = x, sy = y; rig.gait = 0;
+    // L'élan : il se ramasse, et remue l'arrière-train quand il prend son temps
+    rig.to('crouch', quick ? 34 : 14, { lookY: dy < 0 ? -1 : 1, lookX: .6 });
+    if (quick) await z.wait(.075); else { const w = far > 160 ? .62 : .32; await z.during(w, (t, _, s) => { rig.goal.hx = POSES.crouch.hx + Math.sin(s * 30) * 2.3 * Math.sin(t * Math.PI); rig.goal.hy = POSES.crouch.hy - Math.abs(Math.sin(s * 15)) * 1.6; }); }
+    dust(2, Math.sign(dx)); const T = Math.min(quick ? .5 : .66, .27 + far * .00062), up = Math.min(150, 42 + far * .2) * unit, peak = Math.min(sy, to.y) - up, a = Math.sqrt(sy - peak), b = Math.sqrt(to.y - peak), m = a / (a + b); let kind = '';
+    await z.during(T, (t) => {
+      x = mix(sx, to.x, t); const v = t < m ? (m - t) / m : -(t - m) / (1 - m); y = t < m ? mix(sy, peak, 1 - v * v) : mix(peak, to.y, v * v);
+      const next = t < .36 ? 'leap' : t < .62 ? 'tuck' : 'reach'; if (next !== kind) rig.to(kind = next, 22); rig.goal.rot = v * -.42 * Math.min(1, far / 90); rig.goal.sy = 1 + Math.abs(v) * .07; rig.goal.sx = 1 - Math.abs(v) * .04;
+    });
+    x = to.x; y = to.y; rig.to('land', 40); rig.bump(Math.min(5.6, 2.6 + far * .01)); dust(far > 110 ? 5 : 3); await z.wait(.11);
   }
-  function rest() { mood(Date.now() - awake > 240000 ? 'dodo' : 'assis'); el.classList.toggle('danse', playing()); }
-  async function go(k, press) {
-    const mine = ++run; out = false; on = { id: k.dataset.id }; const to = spot(k); if (el.hidden) { el.hidden = false; put({ x: to.x, y: -10 }); }
-    if (Math.hypot(now().x - to.x, now().y - to.y) > 4 ? await move(to, 'saut', mine) : mine === run) { rest(); if (press) { el.classList.remove('content'); void el.offsetWidth; el.classList.add('content'); } }
+  async function walk(z, to) {
+    aim(to); await z.wait(Math.abs(rig.want - rig.face) > .5 ? .16 : 0); const far = Math.abs(to - x) / unit, run = far > 330 && Math.random() < .6, max = run ? 300 : 92, way = Math.sign(to - x); let v = 0, step = 0; rig.to('stand', 13, run ? { earL: -.3, earR: -.1, ey: -46 } : {});
+    await z.until((dt) => {
+      const left = Math.abs(to - x) / unit, soft = run ? 620 : 240; v = Math.min(v + soft * dt, max, Math.sqrt(2 * soft * left) + 6); const d = Math.min(left, v * dt); x += way * d * unit; rig.moved = d; rig.gait = Math.min(run ? 2 : 1, v / 40);
+      step += d; if (step > (run ? 60 : 130)) { step = 0; rig.puff('dust', x - way * 20 * unit, y - 2, -way * 26 * unit, -12 * unit, .45, unit * 1.7); } return left < .6;
+    });
+    rig.gait = 0; rig.moved = 0; rig.to('stand', 14); if (run) { rig.bump(1.6); dust(3, -way); }
   }
-  // Balade : il longe une rangée de boutons, saute sur une autre, s'assoit, regarde, et finit par s'endormir
-  async function stroll() {
-    const mine = ++run; out = true;
-    while (out && mine === run && allowed() && !document.hidden) {
-      const list = keys(); if (!list.length) return; const here = find(on?.id), y = here?.getBoundingClientRect().top, row = here ? list.filter((k) => k !== here && Math.abs(k.getBoundingClientRect().top - y) < 6) : [];
-      const walk = row.length && Math.random() < .65, k = walk ? row[rnd(row.length)] : list[rnd(list.length)]; on = { id: k.dataset.id };
-      if (walk && !((await move(edge(here, now().x), 'saut', mine)) && (await move(edge(k), 'marche', mine)))) return;
-      if (!(await move(spot(k), 'saut', mine))) return;
-      rest(); if (out) await wait(el.dataset.m === 'dodo' ? 25000 : 1200 + rnd(4200));
+  const sit = async (z, speed = 9) => { rig.to('sit', speed); await z.wait(.22); };
+  const bored = {
+    async look(z) { for (const l of [one([-1, 1]), one([-1, 1, 0]), 0]) { rig.set({ lookX: l, turn: .35 + l * .75, ex: 8 + l * 3, er: l * .07 }); await z.wait(rnd(.6, 1.3)); } },
+    async lick(z) { rig.to('sit', 10, { f0x: 21, f0y: -47, ey: -57, er: .2, turn: .8, happy: 1 }); await z.wait(.35); await z.during(2.1, (t, _, s) => { const l = Math.max(0, Math.sin(s * 11)); rig.goal.tongue = l; rig.goal.er = .2 + l * .08; rig.goal.ey = -57 - l * 2.4; });
+      rig.set({ tongue: 0 }); await z.during(1.3, (t, _, s) => { const l = Math.sin(s * 9); rig.goal.f0x = 24 + l * 2; rig.goal.f0y = -62 - l * 11; rig.goal.er = .24 - l * .05; rig.goal.earR = .25 + l * .25; }); },
+    async scratch(z) { rig.to('sit', 14, { er: .34, ex: 11, ey: -56, happy: 1, f2x: 21, f2y: -46, earR: .4 }); await z.wait(.25); await z.during(1.5, (t, _, s) => { const l = Math.sin(s * 52); rig.p.f2x = 21 + l * 3.4; rig.p.f2y = -46 + l * 5; rig.p.er = .34 + l * .035; }); rig.bump(1); },
+    async stretch(z) { rig.to('stand', 10); await z.wait(.25); rig.to('stretch', 6); await z.wait(.7); await z.during(1.1, (t, _, s) => { rig.goal.hy = -33 + Math.sin(s * 24) * .5; rig.goal.mouth = Math.sin(t * Math.PI) * .85; }); rig.to('stand', 8); await z.wait(.3); },
+    async yawn(z) { rig.set({ eye: 0, er: -.14, ey: -65 }); await z.during(1.5, (t) => { rig.goal.mouth = Math.sin(t * Math.PI); rig.goal.earL = -.3 * Math.sin(t * Math.PI); rig.goal.earR = .3 * Math.sin(t * Math.PI); }); rig.set({ eye: 1 }); },
+    // Une luciole passe : il la suit des yeux, donne des coups de patte, puis la rate
+    async bug(z) { const f = { kind: 'dust', x, y: y - 100 * unit, vx: 0, vy: 0, life: 99, age: 14, size: unit * .9 }; rig.bits.push(f); try { await z.during(3.6, (t, _, s) => { const a = s * 2.6; f.x = x + (Math.cos(a) * 46 + 14) * unit * rig.want; f.y = y - (88 + Math.sin(a * 1.7) * 26) * unit; f.age = 12 + Math.sin(s * 9) * 6; const lx = Math.cos(a), ly = -Math.sin(a * 1.7); rig.set({ lookX: lx, lookY: ly, turn: .4 + lx * .7, er: ly * .1, tw: .35 }); const hit = lx > .55 && s > .8; rig.set({ f0x: hit ? 34 : 9, f0y: hit ? -58 + Math.sin(s * 26) * 9 : 0 }); }); } finally { f.life = 0; } rig.set({ f0x: 9, f0y: 0, earL: -.3, earR: .3 }); await z.wait(.5); },
+    async tail(z) { rig.to('stand', 12); for (let i = 0; i < 5; i++) { rig.want *= -1; rig.bump(.9); await z.wait(.19); } dust(3); rig.set({ happy: 1 }); await z.wait(.4); },
+  };
+  async function dance(z) {
+    const up = Math.random() < .45, beat = Math.PI * 2 / .52; rig.to(up ? 'up' : 'sit', 12, { happy: Math.random() < .6 ? 1 : 0, tw: .3 }); let next = 0;
+    await z.during(rnd(5, 9), (t, _, s) => { const a = Math.sin(s * beat / 2), b = Math.abs(Math.sin(s * beat / 2)); if (!playing()) return;
+      if (up) { rig.set({ f0x: 23 + a * 3, f0y: -47 - a * 13, f1x: -15 + a * 3, f1y: -45 + a * 13, ex: 4 + a * 5, er: a * .17, hx: -5 - a * 3.4, ey: -68 + b * 4, cx: 2 + a * 2.5 }); } else rig.set({ ey: -63 + b * 6, er: a * .13, ex: 8 + a * 2.5, cy: -37 + b * 2, f0y: Math.min(0, -a * 11), f1y: Math.min(0, a * 11) });
+      if (s > next) { next = s + 1.04; rig.puff('note', x + rnd(18, 34) * unit, y - 80 * unit, rnd(4, 22) * unit, -34 * unit, 1.5, unit * rnd(.8, 1.1)); } });
+  }
+  async function nap(z) { await bored.yawn(z); rig.to('lie', 4); await z.wait(1); for (;;) { rig.puff('z', x + 34 * unit * rig.want, y - 42 * unit, 9 * unit, -20 * unit, 2.6, unit * rnd(1.1, 1.7)); await z.wait(1.7); } }
+  // Assis tranquille : il attend, danse s'il y a de la musique, et trouve de quoi s'occuper
+  async function rest(z) { resting = true; let n = 0; for (;;) { if (still > SLEEPY && !playing()) await nap(z); if (playing() && Math.random() < .75) await dance(z); else { await sit(z); await z.wait(rnd(1.2, 3.4)); if (n++ > 0 || Math.random() < .5) { await bored[one(['look', 'look', 'lick', 'scratch', 'yawn', 'bug', 'stretch'])](z); await sit(z); } } } }
+
+  /* ---------- Ce qui le fait bouger ---------- */
+  function go(k, press) {
+    const same = on?.id === k.dataset.id && resting; on = { id: k.dataset.id }; measure(); const to = spot(k); show(to);
+    if (calm.matches) { x = to.x; y = to.y; begin(async (z) => { await sit(z); }); return; }
+    begin(async (z) => {
+      if (same && Math.hypot(to.x - x, to.y - y) < 6) { rig.to('sit', 16, { happy: 1 }); rig.bump(3.4); heart(); await z.wait(.75); } // il est déjà là : il est content
+      else { await jump(z, to, press); const now = find(on.id); if (press && now) { now.classList.remove('miaou'); void now.offsetWidth; now.classList.add('miaou'); } if (press) glance = .9; }
+      await rest(z);
+    });
+  }
+  // Balade : il descend au bord, marche ou court le long de la rangée, saute ailleurs, et s'occupe en route
+  async function stroll(z) {
+    for (let n = 0; ; n++) {
+      const list = keys(); if (!list.length) return; if (still > SLEEPY && !playing()) { const k = find(on?.id) ?? list[0]; const s = spot(k); if (Math.hypot(s.x - x, s.y - y) > 6) await jump(z, s); await nap(z); }
+      const here = find(on?.id), row = here ? list.filter((k) => k !== here && Math.abs(top(k) - top(here)) < 6) : [];
+      if (row.length && (n === 0 || Math.random() < .68)) {
+        const k = one(row), r = k.getBoundingClientRect(); if (Math.abs(y - top(here)) > 6) await jump(z, { x: here.getBoundingClientRect().left + here.offsetWidth * .5, y: top(here) }); await walk(z, r.left + r.width * rnd(.3, .7)); on = { id: k.dataset.id };
+        const what = Math.random(); if (what < .3) { await sit(z); await bored[one(['look', 'lick', 'bug'])](z); } else if (what < .42) await bored.stretch(z); else if (what < .5) await bored.tail(z); else await z.wait(rnd(.2, .9)); if (Math.random() < .5) continue; await jump(z, spot(k));
+      } else { const k = one(list.length > 1 ? list.filter((k) => k !== here) : list); on = { id: k.dataset.id }; await jump(z, spot(k)); }
+      await sit(z); if (playing() && Math.random() < .5) await dance(z); else { await z.wait(rnd(.5, 1.5)); await bored[one(['look', 'lick', 'scratch', 'bug', 'yawn', 'look'])](z); await sit(z); await z.wait(rnd(.4, 1.8)); }
     }
   }
-  const later = () => { out = false; clearTimeout(idle); awake = Date.now(); if (!calm.matches) idle = setTimeout(stroll, WAIT); };
-  grid.addEventListener('click', (e) => { const k = e.target.closest('.key'); if (!k || !allowed()) return; later(); go(k, true); }, true);
-  addEventListener('pointerdown', later, { passive: true });
+  function show(to) { if (!el.hidden) return; el.hidden = false; x = to.x; y = to.y - 160 * unit; rig.p = { ...POSES.reach }; start(); }
+
+  /* ---------- Image par image ---------- */
+  function tick(ms) {
+    frame = 0; if (el.hidden || document.hidden) return; frame = requestAnimationFrame(tick); const gap = (ms - last) / 1000; if (gap < (rig.p.eye < .1 && resting ? .045 : .012)) return; last = ms; if (document.querySelector('dialog[open]')) return; const dt = Math.min(.05, gap); idle += dt; still += dt;
+    for (let s = 0; s < 2; s++) { const h = dt / 2; job?.(h); rig.update(h, rig.moved ?? 0); rig.moved = 0; } if (glance !== null && (glance -= dt) <= 0) glance = null;
+    for (const w of waits.splice(0)) { w.s -= dt; if (w.s <= 0) w.r(); else waits.push(w); }
+    if (resting && idle > IDLE && !calm.matches && rig.p.eye > .3) begin(stroll);
+    c.clearRect(0, 0, box, box); c.save(); c.translate(box / 2, box * .72); c.save(); c.scale(unit, unit); rig.draw(c); c.restore(); c.translate(-x, -y); rig.particles(c); c.restore(); el.style.transform = `translate(${(x - box / 2).toFixed(2)}px, ${(y - box * .72).toFixed(2)}px)`;
+  }
+  const start = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
+  const busy = () => { idle = 0; if (rig.p.eye < .3 && resting) { rig.bump(1.4); } still = 0; };
+  grid.addEventListener('click', (e) => { const k = e.target.closest('.key'); if (!k || !allowed()) return; busy(); go(k, true); }, true);
+  addEventListener('pointerdown', busy, { passive: true });
   // Le deck a bougé (défilement, rotation, dossier ouvert) : il suit son bouton, ou en choisit un autre
   function follow() {
-    if (!allowed()) { run++; el.hidden = true; return; } const k = find(on?.id);
-    if (k && visible(k)) { if (el.hidden) { el.hidden = false; rest(); } if (!el.getAnimations().length) put(spot(k)); return; }
-    const l = keys(); if (l.length) go(l[rnd(l.length)]); else el.hidden = true;
+    if (!allowed()) { turn++; el.hidden = true; return; } measure(); const k = find(on?.id);
+    if (k && visible(k)) { const to = spot(k); if (el.hidden) go(k); else if (resting) { x = to.x; y = to.y; } start(); return; }
+    const l = keys(); if (l.length) go(one(l)); else { turn++; el.hidden = true; }
   }
-  let soon = 0; const follow_ = () => { cancelAnimationFrame(soon); soon = requestAnimationFrame(follow); };
-  addEventListener('resize', follow_); addEventListener('scroll', follow_, { capture: true, passive: true });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { follow_(); later(); } });
-  later(); follow_(); return { follow: follow_, music: () => { if (el.dataset.m === 'assis') el.classList.toggle('danse', playing()); } };
+  let soon = 0; const later = () => { cancelAnimationFrame(soon); soon = requestAnimationFrame(follow); };
+  addEventListener('resize', later); addEventListener('scroll', later, { capture: true, passive: true }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { start(); later(); } });
+  later(); return { follow: later, music() {}, rig, act: (n) => begin(async (z) => { resting = true; await sit(z); await (n === 'dance' ? dance(z) : n === 'nap' ? nap(z) : bored[n](z)); await rest(z); }) };
 }
