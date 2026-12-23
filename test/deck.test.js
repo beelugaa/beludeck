@@ -697,7 +697,7 @@ test('paroles : version radio, le rythme des mots vient de la version longue', a
 });
 test('paroles : version accélérée, temps de l’original resserrés', async () => {
   const o = (id, duration) => ({ id, trackName: 'T', artistName: 'G', duration, syncedLyrics: '[00:20.00]un vers\n[00:40.00]deux vers\n[01:00.00]trois vers' }), fetcher = async (u) => (u.includes('/search') ? { ok: true, status: 200, json: async () => [o(1, 240), o(2, 240), o(3, 210)] } : { ok: false, status: 404 }), find = (title, dur) => new Lyrics({ fetcher }).find({ title, artist: 'G', album: '', dur });
-  assert.deepEqual((await find('T - Sped Up', 192)).lines.map((l) => l.t), [16, 32, 48]); assert.deepEqual((await find('T (slowed + reverb)', 300)).lines.map((l) => l.t), [25, 50, 75]); assert.equal((await find('T - Sped Up', 238)).synced, false, 'durée impossible'); assert.equal((await find('T - Untel Remix', 192)).synced, false);
+  assert.deepEqual((await find('T - Sped Up', 192)).lines.map((l) => l.t), [16, 32, 48]); assert.deepEqual((await find('T (slowed + reverb)', 300)).lines.map((l) => l.t), [25, 50, 75]); assert.equal((await find('T - Sped Up', 238)).synced, false, 'durée impossible'); assert.equal((await find('T - Untel Remix', 192)).synced, false); assert.equal((await find('T', 232)).synced, true, 'fin plus courte'); assert.equal((await find('T', 225)).synced, false, 'trop loin');
 });
 test('paroles : service du mot par mot en panne, la lueur arrive au nouvel essai', async (t) => {
   let down = true; const text = ['premier vers', 'second vers ici', 'troisième vers'], fetcher = async (u) => {
