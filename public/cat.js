@@ -18,9 +18,10 @@ const SIT = `<g class="assis"><path class="queue" d="M76 98c20 4 28-10 21-22-3-5
   <path d="M52 56c19 0 29 18 29 33 0 12-8 16-29 16s-29-4-29-16c0-15 10-33 29-33z" fill="${FUR}" ${line}/><path d="M52 68c10 0 15 9 15 19s-5 15-15 15-15-5-15-15 5-19 15-19z" fill="${PALE}"/>
   <path d="M24 84h8M25 91h6M80 84h-8M79 91h-6" stroke="${DARK}" stroke-width="4" stroke-linecap="round"/>
   <g fill="${PALE}" ${line}><ellipse cx="41" cy="102" rx="9" ry="6"/><ellipse cx="63" cy="102" rx="9" ry="6"/></g></g>`;
-const leg = (x, n) => `<g class="patte p${n}"><path d="M${x} 84v16" stroke="${OUT}" stroke-width="14.500" stroke-linecap="round"/><path d="M${x} 84v15" stroke="${FUR}" stroke-width="8" stroke-linecap="round"/><path d="M${x} 99.500v.5" stroke="${PALE}" stroke-width="8" stroke-linecap="round"/></g>`;
-const WALK = `<g class="marche"><path class="queue" d="M14 78C-2 70-4 56 5 48" fill="none" stroke="${OUT}" stroke-width="13" stroke-linecap="round"/><path class="queue" d="M14 78C-2 70-4 56 5 48" fill="none" stroke="${FUR}" stroke-width="6.800" stroke-linecap="round"/>
-  ${leg(26, 2)}${leg(66, 1)}<rect x="8" y="58" width="76" height="35" rx="17" fill="${FUR}" ${line}/><path d="M24 60v9M35 59.500v11M46 60v9" stroke="${DARK}" stroke-width="4.400" stroke-linecap="round"/><path d="M24 90q22 5 44 0" stroke="${PALE}" stroke-width="5" fill="none" stroke-linecap="round"/>${leg(18, 1)}${leg(74, 2)}</g>`;
+// Quatre pattes : celles de derrière sont plus sombres, et chacune a son moment dans le pas
+const leg = (x, n, far) => `<g class="patte p${n}"><path d="M${x} 80v20" stroke="${OUT}" stroke-width="15" stroke-linecap="round"/><path d="M${x} 80v19" stroke="${far ? DARK : FUR}" stroke-width="8.400" stroke-linecap="round"/><path d="M${x} 99.500h3" stroke="${OUT}" stroke-width="14" stroke-linecap="round"/><path d="M${x} 99.500h3" stroke="${PALE}" stroke-width="7.400" stroke-linecap="round"/></g>`;
+const WALK = `<g class="marche"><g class="pouf" fill="#fff"><circle cx="4" cy="103" r="4"/><circle cx="-4" cy="100" r="2.600"/></g><path class="queue" d="M14 74C-4 68-7 52 3 42" fill="none" stroke="${OUT}" stroke-width="13" stroke-linecap="round"/><path class="queue" d="M14 74C-4 68-7 52 3 42" fill="none" stroke="${FUR}" stroke-width="6.800" stroke-linecap="round"/>
+  ${leg(32, 2, true)}${leg(62, 1, true)}<g class="corps"><rect x="8" y="53" width="78" height="35" rx="17.500" fill="${FUR}" ${line}/><path d="M24 55.500v9M35 55v11M46 55.500v9" stroke="${DARK}" stroke-width="4.400" stroke-linecap="round"/><path d="M26 85q21 4 42 0" stroke="${PALE}" stroke-width="5" fill="none" stroke-linecap="round"/></g>${leg(20, 1)}${leg(73, 2)}</g>`;
 const DRAW = `<svg viewBox="-12 -4 128 114" aria-hidden="true"><g class="saut">${SIT}${WALK}${HEAD}<g class="zzz" fill="#fff" font-weight="800"><text x="92" y="22" font-size="15">z</text><text x="102" y="8" font-size="11">z</text></g><g class="notes" fill="${CAN}"><path d="M99 26a4 3.400 0 1 1-3-3.200V8l9-2v5l-6 1.400z"/></g></g></svg>`;
 
 export function makeCat({ grid, allowed, playing }) {
@@ -42,7 +43,7 @@ export function makeCat({ grid, allowed, playing }) {
     const from = now(); el.getAnimations().forEach((a) => a.cancel()); put(from); el.classList.toggle('gauche', to.x < from.x - 2);
     const far = Math.hypot(to.x - from.x, to.y - from.y), top = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - Math.min(90, 26 + far * .22) };
     mood(how); const steps = how === 'marche' ? [from, to] : Array.from({ length: 13 }, (_, i) => { const t = i / 12, u = 1 - t; return { x: u * u * from.x + 2 * u * t * top.x + t * t * to.x, y: u * u * from.y + 2 * u * t * top.y + t * t * to.y }; });
-    const a = el.animate(steps.map((p) => ({ transform: css(p) })), { duration: how === 'marche' ? Math.max(500, far * 17) : Math.min(620, 300 + far * .5), easing: how === 'marche' ? 'linear' : 'cubic-bezier(.35, 0, .55, 1)' });
+    const a = el.animate(steps.map((p) => ({ transform: css(p) })), { duration: how === 'marche' ? Math.max(500, far * 15) : Math.min(620, 300 + far * .5), easing: how === 'marche' ? 'linear' : 'cubic-bezier(.35, 0, .55, 1)' });
     try { await a.finished; } catch { return false; } if (mine !== run) return false; put(to); return true;
   }
   function rest() { mood(Date.now() - awake > 240000 ? 'dodo' : 'assis'); el.classList.toggle('danse', playing()); }

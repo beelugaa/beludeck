@@ -1,15 +1,19 @@
 /* Le chat du deck */
 #chat { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; filter: drop-shadow(0 3px 5px rgb(0 0 0 / .45)); }
 #chat svg { display: block; width: 100%; overflow: visible; transition: transform .15s; } #chat.gauche svg { transform: scaleX(-1); }
-#chat g { transform-box: fill-box; } #chat .marche, #chat .dodo, #chat .zzz, #chat .notes { visibility: hidden; }
-#chat[data-m=marche] .assis { visibility: hidden; } #chat[data-m=marche] .marche { visibility: visible; } #chat[data-m=marche] .tete { transform: translate(24px, 9px) scale(.86); transform-box: view-box; }
+#chat g, #chat .queue { transform-box: fill-box; } #chat .marche, #chat .dodo, #chat .zzz, #chat .notes { visibility: hidden; }
+#chat[data-m=marche] .assis { visibility: hidden; } #chat[data-m=marche] .marche { visibility: visible; } #chat[data-m=marche] .tete { transform-box: view-box; transform-origin: 0 0; animation: hoche .26s ease-in-out infinite alternate; } @keyframes hoche { from { transform: translate(30px, 3px) scale(.84) rotate(-2.5deg); } to { transform: translate(31px, 8px) scale(.84) rotate(2.5deg); } }
 #chat[data-m=dodo] .yeux { visibility: hidden; } #chat[data-m=dodo] .dodo, #chat[data-m=dodo] .zzz { visibility: visible; }
 #chat .tete { transform-origin: 50% 90%; } #chat .assis { transform-origin: 50% 100%; } #chat .saut { transform-origin: 50% 100%; }
 #chat[data-m=assis] .assis, #chat[data-m=dodo] .assis { animation: respire 2.6s ease-in-out infinite; } @keyframes respire { 50% { transform: scale(1.025, .975); } }
 #chat .yeux { transform-origin: 50% 50%; animation: cligne 4.6s infinite; } @keyframes cligne { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.08); } }
-#chat .assis .queue { transform-origin: 0 100%; animation: queue 2.2s ease-in-out infinite alternate; } #chat .marche .queue { transform-origin: 100% 100%; animation: queue .7s ease-in-out infinite alternate; } @keyframes queue { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
-#chat .patte { transform-origin: 50% 0; animation: pas .42s ease-in-out infinite alternate; } #chat .p2 { animation-direction: alternate-reverse; } @keyframes pas { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
-#chat[data-m=marche] .saut { animation: trot .21s ease-in-out infinite alternate; } @keyframes trot { to { transform: translateY(-2.5px); } }
+#chat .assis .queue { transform-origin: 0 100%; animation: queue 2.2s ease-in-out infinite alternate; } #chat .marche .queue { transform-origin: 100% 100%; } @keyframes queue { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+/* Un pas : la patte posée glisse vers l'arrière, puis se lève et revient devant. Les pattes en diagonale vont ensemble. */
+#chat .patte { transform-origin: 50% 8%; animation: pas .52s linear infinite; } #chat .p2 { animation-delay: -.26s; }
+@keyframes pas { 0% { transform: rotate(-30deg); } 55% { transform: rotate(30deg); } 78% { transform: translateY(-9px) rotate(4deg) scaleY(.86); } 100% { transform: rotate(-30deg); } }
+#chat[data-m=marche] .corps { transform-origin: 50% 100%; animation: rebond .26s ease-in-out infinite alternate; } @keyframes rebond { from { transform: translateY(-3px) scale(.985, 1.03); } to { transform: translateY(2px) scale(1.02, .96); } }
+#chat .marche .queue { animation: fouet .52s ease-in-out infinite alternate; } @keyframes fouet { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+#chat[data-m=marche] .pouf { animation: pouf .52s ease-out infinite; } @keyframes pouf { from { transform: translateX(8px) scale(.3); opacity: .6; } to { transform: translateX(-12px) scale(1.3); opacity: 0; } }
 #chat[data-m=saut] .saut { transform: scale(.94, 1.08); }
 #chat.content[data-m=assis] .saut { animation: pose .42s ease-out; } @keyframes pose { 0% { transform: scale(1.18, .78); } 45% { transform: scale(.93, 1.09); } 100% { transform: none; } }
 #chat.danse[data-m=assis] .tete { animation: tempo .5s ease-in-out infinite alternate; } @keyframes tempo { from { transform: rotate(-6deg); } to { transform: rotate(6deg) translateY(2px); } }
