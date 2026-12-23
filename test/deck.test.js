@@ -688,6 +688,13 @@ test('horloge de la musique : les petites erreurs de Windows ne font pas tremble
   for (let i = 0; i < 100; i++) { const k = Math.floor(i / 10), at = T + i * 500, p = c.read({ title: 'a', artist: 'b', playing: true, at, upd: T + k * 5000, pos: i * .5 + wrong[k] }); worst = Math.max(worst, Math.abs(p - i * .5)); assert.ok(p > last, 'jamais en arrière'); last = p; }
   assert.ok(worst <= .1501, `écart ${worst}`);
 });
+test('paroles : version radio, le rythme des mots vient de la version longue', async () => {
+  const text = ['premier vers', 'second vers ici', 'troisième vers', 'premier vers'], own = { id: 1, trackName: 'T', artistName: 'G', duration: 170, syncedLyrics: text.map((x, i) => `[00:${10 + i * 5}.00]${x}`).join('\n') };
+  const long = { track: { title: 'T', artist: 'G', duration: 196 }, meta: { level: 'word', source: { id: 'deezer' } }, lines: text.map((x, i) => ({ text: x, start: 30000 + i * 7000, end: 32000 + i * 7000, words: x.split(' ').map((y, k) => ({ text: y, start: 30000 + i * 7000 + k * 600, end: 30500 + i * 7000 + k * 600 })) })) };
+  const L = (rows) => new Lyrics({ fetcher: async (u) => ({ ok: true, status: 200, json: async () => (u.includes('lrcmux') ? long : u.includes('/search') ? rows : rows[0] ?? null) }) }).find({ title: 'T', artist: 'G', album: '', dur: 170 });
+  const x = await L([own]); assert.equal(x.level, 'word'); assert.deepEqual(x.lines.map((l) => l.t), [10, 15, 20, 25]); assert.deepEqual(x.lines[1].words.map((w) => w.t), [15, 15.6, 16.2]); assert.equal(x.lines[1].words[2].b, 16.7);
+  const y = await L([]); assert.equal(y.synced, false, 'sans nos temps de lignes : texte seul'); assert.equal(y.beat, undefined);
+});
 test('paroles : un remix ne prend pas les temps de l’original', async () => {
   const { sameVersion } = await import('../lib/lyrics.js'); for (const [a, b, ok] of [['T - Untel & Machin Remix', 'T', false], ['T - Untel Remix', 'T (Untel Remix)', true], ['T - Untel Remix', 'T (Autre Remix)', false], ['T - Remastered 2011', 'T', true], ['T (feat. X)', 'T', true], ['T (sped up)', 'T', false], ['T', 'T (Live)', false], ['T - Live', 'T (Live at Lyon)', true], ['Alive', 'Alive', true], ['T - Radio Edit', 'T', true]]) assert.equal(sameVersion(a, b), ok, `${a} / ${b}`);
   const orig = (id) => ({ id, trackName: 'T', artistName: 'G', duration: 200, syncedLyrics: '[00:01.00]un vers\n[00:05.00]deux vers\n[00:09.00]trois vers', plainLyrics: 'un vers' }), fetcher = async (u) => (u.includes('/search') ? { ok: true, status: 200, json: async () => [orig(1), orig(2)] } : { ok: false, status: 404 });
