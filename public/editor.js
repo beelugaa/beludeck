@@ -64,6 +64,7 @@ const KINDS = [
   ['Couper le micro du PC', 'mic-vocal', 'lilas', () => ({ type: 'mic' }), 'Micro du PC'],
   ['Jouer un son', 'bell', 'moutarde', () => ({ type: 'sound', file: '', name: '', volume: 80 }), 'Son'],
   ['Ouvrir ou fermer une appli', 'app-window', 'ciel', () => ({ type: 'app', mode: 'open', path: '', args: '', process: '', force: false }), 'Appli'],
+  ['Ouvrir un dossier du PC', 'folder-open', 'moutarde', () => ({ type: 'dir', path: '' }), 'Dossier du PC'],
   ['Medal : clip, enregistrement', 'clapperboard', 'moutarde', () => ({ type: 'medal', cmd: 'clip', keys: ['F8'] }), 'Clip Medal'],
   ['Changer de preset', 'layers', 'moutarde', () => ({ type: 'preset', id: '', name: '' }), 'Preset'],
   ['Ouvrir un site', 'globe', 'ciel', () => ({ type: 'url', url: '' }), 'Site'],
@@ -78,11 +79,12 @@ const KINDS = [
   ['Page suivante ou précédente', 'arrow-right', 'creme', () => ({ type: 'turn', to: 'next' }), 'Page suivante'],
   ['Dossier', 'folder', 'moutarde', () => ({ type: 'folder', auto: '' }), 'Dossier'],
 ];
+const PLACES = [['shell:Downloads', 'Téléchargements'], ['shell:Desktop', 'Bureau'], ['shell:Personal', 'Documents'], ['shell:My Pictures', 'Images'], ['shell:My Video', 'Vidéos'], ['shell:My Music', 'Musique'], ['shell:RecycleBinFolder', 'Corbeille']];
 const NOT_INSIDE = ['multi', 'timer', 'widget', 'folder', 'panel', 'turn'];
 // Seulement les boutons utiles avec les extensions actives
 const kinds = () => KINDS.filter((k) => !isOff(k[3](), cfg.settings.ext)).concat(cfg.settings.ext.spotify ? [] : [ANY]);
 const ANY = ['Musique et vidéo, tous lecteurs', 'play', 'creme', () => ({ type: 'media', target: 'any', cmd: 'playpause' }), 'Lecture'];
-const LONGABLE = ['hotkey', 'media', 'mic', 'app', 'url', 'lock', 'discord', 'text', 'power', 'output', 'sound', 'webhook', 'multi', 'obs', 'twitch', 'preset', 'medal', 'video', 'kick'];
+const LONGABLE = ['hotkey', 'media', 'mic', 'app', 'dir', 'url', 'lock', 'discord', 'text', 'power', 'output', 'sound', 'webhook', 'multi', 'obs', 'twitch', 'preset', 'medal', 'video', 'kick'];
 const kindOf = (a) => (a.type === 'media' && a.target === 'any' ? ANY : KINDS.find((k) => k[3]().type === a.type))[0];
 const KEYNAMES = { ENTREE: 'Entrée', ECHAP: 'Échap', ESPACE: 'Espace', TAB: 'Tab', RETOUR: 'Retour arrière', SUPPR: 'Suppr', INSER: 'Inser', DEBUT: 'Début', FIN: 'Fin', PAGEHAUT: 'Page précédente', PAGEBAS: 'Page suivante', GAUCHE: 'Flèche gauche', HAUT: 'Flèche haut', DROITE: 'Flèche droite', BAS: 'Flèche bas', IMPR: 'Impr écran', POINT: 'Point ( . )', PLUS: 'Plus (pavé)', MOINS: 'Moins (pavé)', PAUSE: 'Pause', CTRL: 'Ctrl', ALT: 'Alt', SHIFT: 'Maj', WIN: 'Windows' };
 const keyName = (k) => KEYNAMES[k] ?? k;
@@ -309,6 +311,11 @@ function actionFields(a, touch, redraw, setIcon = () => {}, b = null) {
     out.push(h('div', { className: 'field' }, h('span', { className: 'name', textContent: 'Son' }), h('button', { type: 'button', className: 'plain', textContent: a.name || 'Choisir un MP3 ou un WAV', onclick: () => f.click() }), f, h('p', { textContent: 'Il sort des haut-parleurs du PC.' })),
       field('Volume (%)', textInput(a.volume, (v) => { a.volume = Number(v); touch(); }, { type: 'number', min: 0, max: 100 })));
   }
+  if (a.type === 'dir') {
+    const auto = (path, name) => { a.path = path; if (b && b.action === a && [trName('Dossier du PC'), ...PLACES.map(([, n]) => tr(n))].includes(b.label)) { b.label = name; } touch(); redraw(); };
+    out.push(field('Dossier à ouvrir', select([['', 'Choisir'], ...PLACES, ...(a.path && !PLACES.some(([p]) => p === a.path) ? [[a.path, a.path]] : [])], a.path, (v) => auto(v, tr(PLACES.find(([p]) => p === v)?.[1] ?? 'Dossier du PC')))));
+    out.push(h('p', {}, h('button', { type: 'button', className: 'plain', textContent: 'Un autre dossier…', onclick: async () => { try { const { path } = await api('POST', 'dossier', {}); if (path) auto(path, (path.split(/[\\/]/).filter(Boolean).pop() ?? path).slice(0, 40)); } catch (e) { toast(e.message); } } })));
+  }
   if (a.type === 'app') {
     out.push(h('div', { className: 'field' }, h('button', { type: 'button', className: 'main', textContent: 'Choisir une appli installée', onclick: () => pickApp(a, b, touch, redraw) })));
     choice('Quand on appuie', 'mode', [['open', "Ouvrir l'appli"], ['close', "Fermer l'appli"], ['toggle', 'Ouvrir, ou fermer si elle tourne déjà']]);
@@ -356,7 +363,7 @@ function lookPanel() {
   return h('section', { className: 'card' }, h('h3', { textContent: 'Apparence du deck' }), h('p', { className: 'hint', textContent: 'La même sur le PC, le téléphone et la tablette.' }),
     ...fondFields(),
     ...LOOKS.map(([key, title, options]) => h('div', { className: 'field' }, h('span', { className: 'name', textContent: title }), segments(options, cfg.look[key], (v) => setLook({ [key]: v })))),
-    h('div', { className: 'field' }, check('Afficher les noms', cfg.look.names, (v) => setLook({ names: v })), check('Lueur de la pochette en fond, sur le téléphone', cfg.look.glow, (v) => setLook({ glow: v }))));
+    h('div', { className: 'field' }, check('Afficher les noms', cfg.look.names, (v) => setLook({ names: v })), check('Lueur de la pochette en fond, sur le téléphone', cfg.look.glow, (v) => setLook({ glow: v })), check('Petit chat qui se balade, sur la tablette', cfg.look.cat !== false, (v) => setLook({ cat: v }))));
 }
 /* ---------- Fond et transparence ---------- */
 const SWATCHES = [['#0b1d3a'], ['#2a0f3d'], ['#3a0f18'], ['#0f3323'], ['#1c1c1e'], ['#1b2a6b', '#6a1b9a'], ['#ff5f6d', '#5b2a86'], ['#0f2027', '#2c7a7b'], ['#42275a', '#734b6d'], ['#f7971e', '#8e2de2']];
@@ -412,7 +419,7 @@ setInterval(() => tick($('board')), 1000);
 const FAMILIES = [
   ['Musique et son', [['media', 'Musique'], ['video', 'YouTube'], ['volume', 'Volume du PC'], ['appvolume', "Volume d'une appli"], ['sound', 'Jouer un son'], ['output', 'Sortie son'], ['mic', 'Micro du PC']]],
   ['Discord, live et jeu', [['discord', 'Discord'], ['webhook', 'Message Discord'], ['twitch', 'Twitch'], ['kick', 'Kick'], ['obs', 'OBS'], ['medal', 'Medal']]],
-  ['Applis et raccourcis', [['app', 'Ouvrir une appli'], ['url', 'Ouvrir un site'], ['hotkey', 'Raccourci clavier'], ['text', 'Écrire un texte'], ['multi', "Suite d'actions"]]],
+  ['Applis et raccourcis', [['app', 'Ouvrir une appli'], ['dir', 'Ouvrir un dossier'], ['url', 'Ouvrir un site'], ['hotkey', 'Raccourci clavier'], ['text', 'Écrire un texte'], ['multi', "Suite d'actions"]]],
   ['Organiser le deck', [['folder', 'Dossier'], ['turn', 'Changer de page'], ['preset', 'Changer de preset'], ['panel', "Écran d'une extension"]]],
   ['PC et infos', [['widget', 'Heure et état du PC'], ['timer', 'Minuteur'], ['lock', 'Verrouiller'], ['power', 'Veille et arrêt']]],
 ];

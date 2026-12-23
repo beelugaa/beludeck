@@ -26,7 +26,7 @@
 - **Soundboard:** your sounds in one press, even in voice chat.
 - **Windows:** open or close an app, per-app volume, keyboard shortcuts, lock, live processor and graphics card.
 
-There are also folders, several pages, presets, sequences of actions, and the background you like: a color, a gradient or your photo.
+There are also folders, several pages, presets, sequences of actions, and the background you like: a color, a gradient or your photo. A little cat even wanders across your buttons.
 
 ## **Install**
 

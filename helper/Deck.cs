@@ -22,6 +22,7 @@ public static class Deck
             case "appvolume": AppVolume(a[0], a[1], Num(a[2])); return "";
             case "mic": ToggleMic(); return "";
             case "open": Open(a[0], a[1]); return "";
+            case "opendir": OpenDir(a[0]); return "";
             case "close": Close(a[0], a[1] == "1"); return "";
             case "lock": if (!LockWorkStation()) throw new Exception("Windows a refusé le verrouillage"); return "";
             case "state": return State(a[0]);
@@ -455,6 +456,17 @@ public static class Deck
             i.Arguments = args;
             if (File.Exists(i.FileName)) i.WorkingDirectory = Path.GetDirectoryName(i.FileName);
         }
+        i.UseShellExecute = true;
+        using (Process p = Process.Start(i)) { }
+    }
+
+    // Seulement un dossier : ce bouton ne peut pas lancer un programme
+    static void OpenDir(string path)
+    {
+        string dir = Environment.ExpandEnvironmentVariables(path);
+        ProcessStartInfo i = new ProcessStartInfo();
+        if (dir.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)) { i.FileName = "explorer.exe"; i.Arguments = "\"" + dir + "\""; }
+        else { if (!Directory.Exists(dir)) throw new Exception("Ce dossier n'existe pas sur le PC"); i.FileName = Path.GetFullPath(dir).TrimEnd('\\') + "\\"; }
         i.UseShellExecute = true;
         using (Process p = Process.Start(i)) { }
     }

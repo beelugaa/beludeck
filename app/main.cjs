@@ -91,12 +91,13 @@ async function screens() {
   const main = String(screen.getPrimaryDisplay().id);
   return (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 320, height: 200 } })).map((s) => ({ main: s.display_id === main, image: s.thumbnail.isEmpty() ? '' : `data:image/jpeg;base64,${s.thumbnail.toJPEG(65).toString('base64')}` }));
 }
+async function pickFolder() { const r = await dialog.showOpenDialog(win ?? undefined, { properties: ['openDirectory'] }); return r.canceled ? '' : r.filePaths[0] ?? ''; }
 async function start() {
   app.setAppUserModelId('be.beluga.streamdeck');
   Menu.setApplicationMenu(null);
   const english = await speak();
   const { createDeck } = await import(pathToFileURL(path.join(CODE, 'server.js')).href);
-  deck = createDeck({ english, dataDir: dataDir(), player: require('./player.cjs')(), screens, startup: app.isPackaged ? startup : null });
+  deck = createDeck({ english, dataDir: dataDir(), player: require('./player.cjs')(), screens, pickFolder, startup: app.isPackaged ? startup : null });
   await new Promise((ok, no) => { deck.server.once('error', no); deck.server.listen(PORT, '0.0.0.0', ok); });
   deck.win.run('ping', [], 30000).then(() => deck.findLogos(), (e) => console.error(e.message));
   watchUpdates();

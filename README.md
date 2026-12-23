@@ -26,7 +26,7 @@
 - **Table de sons :** tes sons en un appui, même dans le vocal.
 - **Windows :** ouvrir ou fermer une appli, volume par appli, raccourcis clavier, verrouillage, processeur et carte graphique en direct.
 
-Et aussi des dossiers, plusieurs pages, des presets, des suites d'actions, et le fond de ton choix : une couleur, un dégradé ou ta photo.
+Et aussi des dossiers, plusieurs pages, des presets, des suites d'actions, et le fond de ton choix : une couleur, un dégradé ou ta photo. Un petit chat se balade même sur tes boutons.
 
 ## **Installer**
 

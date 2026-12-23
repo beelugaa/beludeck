@@ -2,6 +2,7 @@ import { keycap, setLight, glyph, tick, clockText, dress, segments, LOOKS, SIZES
 import { layout, settle, keepPlaces, resize, setCells, ruler, isPage, keys, pages, turnTo, withBack } from './layout.js';
 import { cover, fillNow, progress, position as positionOf, isWide, fond } from './parts.js';
 import { EN } from './i18n.js';
+import { makeCat } from './cat.js';
 import { timing, joined } from './karaoke.js';
 import { askLogin, logout, forgetIfAsked, standalone } from './login.js';
 import { makeHub } from './hub.js';
@@ -92,7 +93,7 @@ function draw(motion) {
   const list = shown();
   grid.replaceChildren(...list.map((b) => { const k = keycap(b); if (b.back) { k.onclick = () => { navigator.vibrate?.(12); editing &&= ''; goBack(); }; return k; } if (editing !== null) { k.classList.toggle('sel', editing === b.id); k.onclick = () => { editing = b.id; draw(); }; movable(k, b, list); } else wire(k, b); return k; }));
   if (!list.some((b) => !b.back)) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = base().length && !folderOpen() ? 'Cette page est vide. Ajoute des boutons depuis le PC.' : trail.length ? 'Ce dossier est vide. Glisse des boutons dedans depuis le PC.' : "Le deck est vide. Ajoute des boutons depuis l'application, sur le PC."; grid.append(p); }
-  fit(); if (editing !== null) drawArrange(list);
+  fit(); if (editing !== null) drawArrange(list); cat?.follow();
   if (motion) { grid.scrollTop = 0; grid.classList.remove('in', 'out'); void grid.offsetWidth; grid.classList.add(motion); }
   paint();
 }
@@ -135,9 +136,11 @@ const parts = {};
 for (const [cmd, name, label] of [['shuffle', 'shuffle', 'Aléatoire'], ['prev', 'skip-back', 'Précédent'], ['playpause', 'play', 'Lecture ou pause'], ['next', 'skip-forward', 'Suivant'], ['repeat', 'repeat', 'Répéter']]) {
   const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', label); if (cmd === 'playpause') x.className = 'main'; icon(x, name); x.onclick = () => send({ t: 'media', cmd }); parts[cmd] = x; player.querySelector('.transport').append(x);
 }
+let cat = null;
 function paint() {
   const m = st.media, tag = m?.art ?? '';
   grid.querySelectorAll('.key').forEach((k) => setLight(k, st.lights[k.dataset.id], tag));
+  cat ??= makeCat({ grid, allowed: () => look.cat !== false && editing === null && !guest && !deck.hidden, playing: () => !!st.media?.playing }); cat.music();
   const glow = document.querySelector('.glow'); cover(glow, tag); glow.classList.toggle('on', look.glow && !!tag && !!m?.playing);
   $('voice').hidden = !st.discord?.channel; $('voice').textContent = st.discord?.channel ? `En vocal, ${st.discord.channel}` : '';
   now.hidden = (!m && !deck.classList.contains('across')) || !prefs.music; fillNow(now, m); $('vol').hidden = !prefs.volume || !(st.volume >= 0);
@@ -296,7 +299,7 @@ function drawMixer(apps) {
   apps.forEach((a, i) => { const c = list.children[i]?.ctl; if (c) { c.set(a.volume); list.children[i].lastChild.classList.toggle('off', a.muted); } });
 }
 $('openSettings').onclick = () => $('settings').showModal();
-function setLook(change) { look = { ...look, ...change }; drawLooks(); draw(); send({ t: 'look', look: change }); }
+function setLook(change) { look = { ...look, ...change }; if ('cat' in change) cat?.follow(); drawLooks(); draw(); send({ t: 'look', look: change }); }
 function drawLooks() {
   $('looks').replaceChildren(...LOOKS.map(([key, title, options]) => { const f = document.createElement('label'), s = document.createElement('select'); f.className = 'line'; s.append(...options.map(([v, t]) => new Option(t, v))); s.value = look[key]; s.onchange = () => setLook({ [key]: options[s.selectedIndex][0] }); f.append(title, s); return f; }));
   document.querySelectorAll('[data-look]').forEach((i) => { i.checked = look[i.dataset.look]; i.onchange = () => setLook({ [i.dataset.look]: i.checked }); });

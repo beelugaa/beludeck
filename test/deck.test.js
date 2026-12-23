@@ -602,3 +602,8 @@ test('fond du deck et transparence : valeurs nettoyées, jamais un lien', async 
   const l = cleanLook({ alpha: 40, bg: { kind: 'image', image: 'https://x/y.png', veil: 500, blur: -3, a: 'red' } }); assert.deepEqual([l.alpha, l.bg], [40, { kind: 'image', a: '#0b1d3a', b: '#6a1b9a', image: '', veil: 90, blur: 0 }]);
   assert.deepEqual([cleanLook().alpha, cleanLook().bg.kind], [100, 'none']); assert.equal(cleanLook({ bg: { kind: 'image', image: 'ab12ab12ab12ab12.jpg' } }).bg.image, 'ab12ab12ab12ab12.jpg');
 });
+test('ouvrir un dossier : seulement un dossier, son chemin ne va jamais au téléphone', async (t) => {
+  const { win, pcCall, socket, pairPhone } = await setup(t, { pickFolder: async () => 'D:\\Jeux' }); assert.equal((await pcCall('POST', '/api/admin/dossier', { body: {} })).json().path, 'D:\\Jeux');
+  await pcCall('PUT', '/api/admin/config', { body: { buttons: [B('Mes jeux', { type: 'dir', path: 'D:\\Je"ux' })] } }); const ws = await socket(await pairPhone()), { buttons, look } = await ws.next('layout'); assert.ok(!JSON.stringify(buttons).includes('D:')); assert.equal(look.cat, true);
+  win.calls.length = 0; ws.send(JSON.stringify({ t: 'press', id: buttons[0].id })); assert.equal((await ws.next('done')).ok, true); assert.deepEqual(win.calls.find((c) => c[0] === 'opendir'), ['opendir', 'D:\\Jeux']); ws.close();
+});

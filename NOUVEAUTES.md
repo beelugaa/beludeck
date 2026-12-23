@@ -1,14 +1,12 @@
 ## Nouveautés
 
-- **Fond personnalisé :** une couleur, un dégradé ou ta propre image, avec un réglage pour l'assombrir ou la flouter.
-- **Boutons transparents :** règle la transparence comme tu veux.
-- **Version anglaise :** l'appli suit la langue de ton appareil, ou celle que tu choisis dans Paramètres.
+- **Un petit chat sur ton deck :** il saute sur le dernier bouton que tu touches, danse quand la musique joue, se balade quand tu ne touches à rien et finit par s'endormir. Il s'éteint dans l'apparence du deck.
+- **Ouvrir un dossier du PC :** un nouveau bouton pour tes Téléchargements, ton Bureau ou n'importe quel dossier.
 
 ## What's new
 
-- **Custom background:** a color, a gradient or your own image, with darken and blur sliders.
-- **Transparent buttons:** set the transparency you like.
-- **English version:** the app follows your device's language, or the one you pick in Settings.
+- **A little cat on your deck:** it hops onto the last button you touch, dances when music plays, wanders around when you're idle and ends up falling asleep. You can turn it off in the deck appearance.
+- **Open a PC folder:** a new button for Downloads, Desktop or any folder.
 
 ## Installer / Install
 

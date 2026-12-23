@@ -47,7 +47,7 @@ function imageType(buf) {
   return null;
 }
 
-export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'), win = new WindowsBridge(), slowWin = new WindowsBridge(), startup = null, discord: discordOptions = {}, obs: obsOptions = {}, spotify: spotifyOptions = {}, twitch: twitchOptions = {}, kick: kickOptions = {}, player = null, screens = async () => [], gpu = new Gpu(), lyrics = new Lyrics(), updater = new Updater({ root: ROOT }), webFetch, pollMs = 1000 } = {}) {
+export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'), win = new WindowsBridge(), slowWin = new WindowsBridge(), startup = null, discord: discordOptions = {}, obs: obsOptions = {}, spotify: spotifyOptions = {}, twitch: twitchOptions = {}, kick: kickOptions = {}, player = null, screens = async () => [], pickFolder = null, gpu = new Gpu(), lyrics = new Lyrics(), updater = new Updater({ root: ROOT }), webFetch, pollMs = 1000 } = {}) {
   const store = new Store(dataDir, english ? translate : undefined);
 
   // ----- Connexion : 5 erreurs de suite depuis un appareil = 30 s d'attente -----
@@ -353,6 +353,8 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       const buf = Buffer.from(await slowWin.run('icon', [p], 60000), 'base64');
       return { name: store.addIcon(buf, 'png') };
     },
+    // Fenêtre de Windows pour choisir un dossier : son chemin reste sur le PC
+    'POST dossier': async () => { if (!pickFolder) throw oops(400, "Disponible dans l'application Windows"); return { path: await pickFolder() }; },
     'POST icon': async (req) => {
       const buf = await body(req, 3e6);
       const ext = imageType(buf);
