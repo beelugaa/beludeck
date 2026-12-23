@@ -547,8 +547,14 @@ function setBar(kind, to, at = null) {
 
 /* ---------- Idées ---------- */
 const openIdeas = () => { $('ideaSearch').value = ''; fillIdeas(); $('ideas').showModal(); };
+// Barre : un vrai aperçu, avec ta musique et ton volume, son nom et l'endroit où elle se trouve
+function barCard(x, bar) {
+  const k = keycap({ bar, size: 'full' }), place = barPlace(bar); k.tabIndex = -1; k.setAttribute('aria-hidden', 'true'); k.inert = true;
+  if (bar === 'music') { const m = pc?.media ?? { title: tr('Titre de la chanson'), artist: tr('Artiste'), playing: true, pos: 80, dur: 200 }; fillNow(k.firstChild, m); progress(k.firstChild, m, pc?.media ? pcAt : Date.now()); } else level(k, pc?.volume >= 0 ? pc : { volume: .6, muted: false });
+  return h('button', { type: 'button', className: 'barcard', disabled: place === 'grid', onclick: () => addIdea(x) }, k, h('b', { textContent: x[0] }), h('small', { textContent: { grid: 'Déjà parmi tes boutons', top: 'En haut de l\'écran. Clique pour la mettre parmi tes boutons', bottom: 'En bas de l\'écran. Clique pour la mettre parmi tes boutons' }[place] ?? 'Cachée. Clique pour la mettre parmi tes boutons' }));
+}
 function fillIdeas() {
-  const q = plain($('ideaSearch').value.trim()), rows = IDEAS.map(([title, list]) => [title, list.filter((x) => !isOff(x[3], cfg.settings.ext) && plain(`${x[0]} ${title}`).includes(q))]).filter(([, l]) => l.length).flatMap(([title, list]) => [h('h3', { textContent: title }), h('div', { className: 'ideas' }, ...list.map((x) => { const k = keycap(dressed({ label: x[0], icon: { kind: 'set', name: x[1] }, color: x[2], action: x[3], logo: x[4] ?? '' })); k.onclick = () => addIdea(x); k.title = x[0]; return k; }))]);
+  const q = plain($('ideaSearch').value.trim()), rows = IDEAS.map(([title, list]) => [title, list.filter((x) => !isOff(x[3], cfg.settings.ext) && plain(`${x[0]} ${title}`).includes(q))]).filter(([, l]) => l.length).flatMap(([title, list]) => [h('h3', { textContent: title }), h('div', { className: 'ideas' }, ...list.map((x) => { const bar = barOf({ action: x[3] }); if (bar) return barCard(x, bar); const k = keycap(dressed({ label: x[0], icon: { kind: 'set', name: x[1] }, color: x[2], action: x[3], logo: x[4] ?? '' })); k.onclick = () => addIdea(x); k.title = x[0]; return k; }))]);
   $('ideaList').replaceChildren(...(rows.length ? rows : [h('p', { className: 'hint', textContent: 'Aucun bouton avec ce mot.' })]));
 }
 $('ideaSearch').oninput = fillIdeas;

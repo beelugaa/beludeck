@@ -1073,6 +1073,12 @@ Une photo, un logo ou un GIF : PNG, JPG, WebP ou GIF, 3 Mo maximum. Tu peux auss
 Choisir une image => Choose an image
 Barre de musique => Music bar
 Barre de volume => Volume bar
+Titre de la chanson => Song title
+Artiste => Artist
+Déjà parmi tes boutons => Already among your buttons
+En haut de l'écran. Clique pour la mettre parmi tes boutons => At the top of the screen. Click to put it among your buttons
+En bas de l'écran. Clique pour la mettre parmi tes boutons => At the bottom of the screen. Click to put it among your buttons
+Cachée. Clique pour la mettre parmi tes boutons => Hidden. Click to put it among your buttons
 Barres => Bars
 Cachée => Hidden
 Boutons => Buttons
