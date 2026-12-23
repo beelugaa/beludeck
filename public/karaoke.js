@@ -11,10 +11,12 @@ export function timing(line, end) {
   return words.map((text) => { const a = t; t += (long * weight(text)) / total; return { text, a, b: t }; });
 }
 export const joined = (text) => (CJK.test(text) ? '' : ' ');
-// Quelques lignes sans temps dans une chanson qui en a : on y met le rythme mesuré sur les autres lignes
+// Lignes sans temps pour les mots : on y met le rythme mesuré sur les autres lignes de la chanson
 export function fillIn(lines, end) {
-  const pace = lines.filter((l) => l.words?.length > 2).map((l) => { const w = l.words.slice(0, -1); return (l.words.at(-1).t - w[0].t) / w.reduce((s, x) => s + weight(x.text), 0); }).filter((x) => x > 0).sort((a, b) => a - b); if (pace.length < 4) return;
-  const mid = pace[pace.length >> 1]; lines.forEach((l, i) => {
+  const pace = lines.filter((l) => l.words?.length > 2).map((l) => { const w = l.words.slice(0, -1); return (l.words.at(-1).t - w[0].t) / w.reduce((s, x) => s + weight(x.text), 0); }).filter((x) => x > 0).sort((a, b) => a - b); let mid = pace[pace.length >> 1];
+  // Aucun mot mesuré : les lignes qui s'enchaînent sans silence donnent la vitesse du chant. Chaque ligne repart de son vrai temps.
+  if (pace.length < 4) { const g = lines.map((l, i) => (l.text && lines[i + 1] ? (lines[i + 1].t - l.t) / cut(l.text).reduce((s, w) => s + weight(w), 0) : 0)).filter((x) => x > 0).sort((a, b) => a - b); if (g.length < 4) return; mid = Math.max(.1, Math.min(.45, g[Math.floor(g.length * .3)] * .9)); }
+  lines.forEach((l, i) => {
     if (!l.text || l.words) return; const words = cut(l.text), total = words.reduce((s, w) => s + weight(w), 0) * mid, room = (lines[i + 1]?.t ?? end ?? l.t + total) - l.t, k = mid * Math.min(1, Math.max(.2, room * .95) / total); let t = l.t;
     l.words = words.map((text) => { const w = { t, text }; t += weight(text) * k; w.b = t; return w; });
   });

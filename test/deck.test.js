@@ -695,6 +695,17 @@ test('paroles : version radio, le rythme des mots vient de la version longue', a
   const x = await L([own]); assert.equal(x.level, 'word'); assert.deepEqual(x.lines.map((l) => l.t), [10, 15, 20, 25]); assert.deepEqual(x.lines[1].words.map((w) => w.t), [15, 15.6, 16.2]); assert.equal(x.lines[1].words[2].b, 16.7);
   const y = await L([]); assert.equal(y.synced, false, 'sans nos temps de lignes : texte seul'); assert.equal(y.beat, undefined);
 });
+test('paroles : version accélérée, temps de l’original resserrés', async () => {
+  const o = (id, duration) => ({ id, trackName: 'T', artistName: 'G', duration, syncedLyrics: '[00:20.00]un vers\n[00:40.00]deux vers\n[01:00.00]trois vers' }), fetcher = async (u) => (u.includes('/search') ? { ok: true, status: 200, json: async () => [o(1, 240), o(2, 240), o(3, 210)] } : { ok: false, status: 404 }), find = (title, dur) => new Lyrics({ fetcher }).find({ title, artist: 'G', album: '', dur });
+  assert.deepEqual((await find('T - Sped Up', 192)).lines.map((l) => l.t), [16, 32, 48]); assert.deepEqual((await find('T (slowed + reverb)', 300)).lines.map((l) => l.t), [25, 50, 75]); assert.equal((await find('T - Sped Up', 238)).synced, false, 'durée impossible'); assert.equal((await find('T - Untel Remix', 192)).synced, false);
+});
+test('paroles : service du mot par mot en panne, la lueur arrive au nouvel essai', async (t) => {
+  let down = true; const text = ['premier vers', 'second vers ici', 'troisième vers'], fetcher = async (u) => {
+    if (!u.includes('lrcmux')) return { ok: true, status: 200, json: async () => { const x = { id: 1, trackName: 'Voyager', artistName: 'Daft Punk', duration: 227, syncedLyrics: text.map((l, i) => `[00:${10 + i * 5}.00]${l}`).join('\n') }; return u.includes('/search') ? [x] : x; } };
+    if (down) { down = false; return { ok: false, status: 503 }; } return { ok: true, status: 200, json: async () => ({ track: { title: 'Voyager', artist: 'Daft Punk', duration: 227 }, meta: { level: 'word', source: { id: 'deezer' } }, lines: text.map((l, i) => ({ text: l, start: 10000 + i * 5000, end: 12000 + i * 5000, words: l.split(' ').map((w, k) => ({ text: w, start: 10000 + i * 5000 + k * 400, end: 10300 + i * 5000 + k * 400 })) })) }) };
+  }, { socket, pairPhone } = await setup(t, { lyrics: new Lyrics({ fetcher }), wordPauses: [50] }), ws = await socket(await pairPhone()); ws.send('{"t":"sing","on":true}'); ws.send('{"t":"lyrics"}');
+  const a = await ws.next('lyrics'); assert.equal(a.synced, true); assert.equal(a.level, undefined); assert.equal(a.later, undefined); const b = await ws.next('lyrics'); assert.equal(b.level, 'word'); assert.equal(b.lines[1].words[1].t, 15.4); ws.close();
+});
 test('paroles : un remix ne prend pas les temps de l’original', async () => {
   const { sameVersion } = await import('../lib/lyrics.js'); for (const [a, b, ok] of [['T - Untel & Machin Remix', 'T', false], ['T - Untel Remix', 'T (Untel Remix)', true], ['T - Untel Remix', 'T (Autre Remix)', false], ['T - Remastered 2011', 'T', true], ['T (feat. X)', 'T', true], ['T (sped up)', 'T', false], ['T', 'T (Live)', false], ['T - Live', 'T (Live at Lyon)', true], ['Alive', 'Alive', true], ['T - Radio Edit', 'T', true]]) assert.equal(sameVersion(a, b), ok, `${a} / ${b}`);
   const orig = (id) => ({ id, trackName: 'T', artistName: 'G', duration: 200, syncedLyrics: '[00:01.00]un vers\n[00:05.00]deux vers\n[00:09.00]trois vers', plainLyrics: 'un vers' }), fetcher = async (u) => (u.includes('/search') ? { ok: true, status: 200, json: async () => [orig(1), orig(2)] } : { ok: false, status: 404 });
@@ -726,5 +737,5 @@ test('titres likés et abonnements : listes, titres d\'un artiste sans doublon, 
 });
 test('paroles : le rythme mesuré complète les lignes sans temps', async () => {
   const { fillIn } = await import('../public/karaoke.js'), L = Array.from({ length: 6 }, (_, i) => ({ t: i * 4, text: 'la la la la', ...(i !== 2 && { words: [0, 1, 2, 3].map((k) => ({ t: i * 4 + k * .5, text: 'la' })) }) })); fillIn(L, 30); assert.deepEqual(L[2].words.map((w) => +w.t.toFixed(2)), [8, 8.5, 9, 9.5]);
-  const none = [{ t: 0, text: 'a b' }, { t: 3, text: 'c d' }]; fillIn(none, 9); assert.equal(none[0].words, undefined, 'rien d’inventé sans mesure');
+  const none = Array.from({ length: 8 }, (_, i) => ({ t: i * 3 + (i > 4 ? 20 : 0), text: 'la vie est belle' })); fillIn(none, 60); for (const [i, l] of none.entries()) { assert.equal(l.words[0].t, l.t, 'chaque ligne repart de son vrai temps'); assert.ok(l.words.at(-1).b <= (none[i + 1]?.t ?? 99)); } assert.ok(none[4].words.at(-1).b - none[4].t < 3.2, 'ne traîne pas pendant un long silence');
 });

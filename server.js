@@ -51,7 +51,7 @@ function imageType(buf) {
 }
 
 const gzip = promisify(zipped);
-export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'), win = new WindowsBridge(), slowWin = new WindowsBridge(), startup = null, discord: discordOptions = {}, obs: obsOptions = {}, spotify: spotifyOptions = {}, twitch: twitchOptions = {}, kick: kickOptions = {}, player = null, screens = async () => [], pickFolder = null, gpu = new Gpu(), lyrics = new Lyrics(), updater = new Updater({ root: ROOT }), webFetch, pollMs = 1000 } = {}) {
+export function createDeck({ wordPauses = [6000, 15000, 40000], english = false, dataDir = path.join(ROOT, 'data'), win = new WindowsBridge(), slowWin = new WindowsBridge(), startup = null, discord: discordOptions = {}, obs: obsOptions = {}, spotify: spotifyOptions = {}, twitch: twitchOptions = {}, kick: kickOptions = {}, player = null, screens = async () => [], pickFolder = null, gpu = new Gpu(), lyrics = new Lyrics(), updater = new Updater({ root: ROOT }), webFetch, pollMs = 1000 } = {}) {
   const store = new Store(dataDir, english ? translate : undefined);
 
   // ----- Connexion : 5 erreurs de suite depuis un appareil = 30 s d'attente -----
@@ -116,6 +116,11 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
     const m = state?.media; if (checking || !m?.playing || !spotify.linked || Date.now() < checkAt || !singing()) return; checking = true; checkAt = Date.now() + 20000;
     try { const w = await spotify.where(); if (!w || !w.playing || w.title !== state?.media?.title) return; const gap = clock.check(w.pos, w.at); if (gap === null) return; if (clock.gaps.length < 2) checkAt = Date.now() + 3000; noteTiming(`${w.title} | écart Spotify ${gap.toFixed(2)} s | correction ${clock.fix.toFixed(2)} s | mise à jour Windows il y a ${m.upd ? ((m.at - m.upd) / 1000).toFixed(1) : '?'} s`); if (clock.fix) refresh(); }
     catch { /* au prochain passage */ } finally { checking = false; }
+  }
+  // Service du mot par mot occupé : on redemande un peu plus tard, et la lueur arrive en cours de chanson
+  let wordsFor = ''; async function moreWords(song, key) {
+    if (wordsFor === key) return; wordsFor = key; const still = () => state?.media && `${state.media.title}|${state.media.artist}` === key;
+    try { for (const s of wordPauses) { await new Promise((r) => { setTimeout(r, s).unref(); }); if (!still() || !singing()) return; let r; try { r = await lyrics.retry(song); } catch { continue; } if (!r) return; noteTiming(`${song.title} | ${lyrics.why}`); if (r.level === 'word') for (const w of wss.clients) if (w.sing) send(w, { t: 'lyrics', key, ...r }); return; } } finally { if (wordsFor === key) wordsFor = ''; }
   }
   const timings = []; function noteTiming(text) { timings.push(`${new Date().toISOString().slice(11, 19)} ${text.replace(/[\r\n]+/g, ' ')}`); if (timings.length > 120) timings.shift(); fs.writeFile(path.join(dataDir, 'calage.txt'), timings.join('\n'), () => {}); }
   let songAt = 0; const missed_ = new Set(); lyrics.keep(path.join(dataDir, 'mes-paroles.json'));
@@ -205,7 +210,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       const s = state?.media; if (!s?.title) return send(ws, { t: 'lyrics', key: '', none: true });
       const key = `${s.title}|${s.artist}`;
       const song = { title: s.title, artist: s.artist ?? '', album: s.album ?? '', dur: s.dur ?? 0, ...(spotify.now?.key === key && spotify.now.isrc && { isrc: spotify.now.isrc }) };
-      try { const r = await lyrics.find(song, m.again === true); if (!r) noteMissing(song); else if (r.synced) noteTiming(`${song.title} | paroles ${r.level === 'word' ? 'mot par mot' : 'ligne par ligne'} | ${r.from || 'lrclib'} | versions d'accord ${r.votes ?? 0} | ${lyrics.why || 'ok'}`); send(ws, { t: 'lyrics', key, ...(r ?? { none: true }) }); }
+      try { const r = await lyrics.find(song, m.again === true); if (!r) noteMissing(song); else noteTiming(`${song.title} | paroles ${!r.synced ? 'sans temps' : r.level === 'word' ? 'mot par mot' : 'ligne par ligne'} | ${r.from || 'lrclib'} | versions d'accord ${r.votes ?? 0} | ${lyrics.why || 'ok'}`); send(ws, { t: 'lyrics', key, ...(r ?? { none: true }), later: undefined }); if (r && 'later' in r) moreWords(song, key); }
       catch (e) { send(ws, { t: 'lyrics', key, error: e.message }); }
     },
     sing: (m, ws) => { ws.sing = !!m.on; if (ws.sing) checkAt = Math.min(checkAt, Date.now() + 800); },
