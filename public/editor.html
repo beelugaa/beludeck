@@ -42,13 +42,14 @@
     <div id="qr"></div>
     <div>
       <p>Scanne le QR code avec l'appareil photo. L'appareil doit être sur le même réseau que le PC.</p>
-      <p>Connecte-toi ensuite avec le même compte.</p>
-      <p>Ou ouvre <b id="addr"></b></p>
+      <p>Il se connecte tout seul, sans mot de passe.</p>
+      <p>Sans QR code, ouvre <b id="addr"></b> et tape ce code :</p>
+      <p class="code" id="pairCode"></p>
       <p><button type="button" id="via" class="plain"></button></p>
     </div>
   </div>
-  <p class="hint">Un seul appareil à la fois : en connecter un nouveau déconnecte l'ancien.</p>
-  <h3>Appareil connecté</h3>
+  <p class="hint">Le code change toutes les 5 minutes et ne marche qu'une fois. Ne le montre pas en stream.</p>
+  <h3>Tes appareils</h3>
   <ul id="devices"></ul>
   <button type="button" class="main" id="closePair">Fermer</button>
 </dialog>

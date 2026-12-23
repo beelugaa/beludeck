@@ -73,7 +73,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
 
   // ----- Diffusion en direct -----
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
-  const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m.t === 'layout' && !ws.local ? { ...m, look: store.lookFor(ws.deviceId) } : m)); };
   const all = (m) => wss.clients.forEach((ws) => send(ws, m));
   let version = ''; try { version = fs.readFileSync(path.join(ROOT, 'version.txt'), 'utf8').trim(); } catch { /* sans numéro */ }
   const ext = () => store.data.settings.ext;
@@ -165,7 +165,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
   // Écrans des téléphones et tablettes, montrés dans l'éditeur du PC
   function tellScreens(changed, only) {
     const on = new Set([...wss.clients].filter((w) => w.readyState === 1).map((w) => w.deviceId));
-    const list = store.data.devices.filter((d) => d.screen).map((d) => ({ id: d.id, name: d.name, nick: store.nickOf(d), seen: d.seen, online: on.has(d.id), ...d.screen, other: d.other ?? null }));
+    const list = store.data.devices.filter((d) => d.screen).map((d) => ({ id: d.id, name: d.name, nick: store.nickOf(d), size: store.sizeOf(d), seen: d.seen, online: on.has(d.id), ...d.screen, other: d.other ?? null }));
     for (const w of only ? [only] : wss.clients) if (w.local) send(w, { t: 'screens', list, changed });
   }
 
@@ -187,7 +187,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
     seek: (m) => latest('seek', num(m.v, 0, 86400), newest, (v) => win.run('media', ['seek', String(v)])),
     media: (m) => perform(cleanAction({ type: 'media', cmd: m.cmd }), ctx),
     mute: () => win.run('volume', ['mute', '0']),
-    screen: (m, ws) => { if (!ws.local && store.setScreen(ws.deviceId, m)) tellScreens(ws.deviceId); },
+    screen: (m, ws) => { if (ws.local || !store.setScreen(ws.deviceId, m)) return; store.dropTab(ws.deviceId, online()); send(ws, layout()); tellScreens(ws.deviceId); },
     // Paroles : cherchées seulement quand un téléphone les affiche
     lyrics: async (m, ws) => {
       // Juste après un changement de titre, Windows donne encore l'ancienne durée
@@ -234,7 +234,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       send(ws, { t: 'done', ok: true, text: await discord.share(m.how === 'stop' ? 0 : pick || screen ? undefined : pid, screen ? choose : null, screen ? () => slowWin.run('pickready', [discordApp], 40000) : null) });
     },
     person: (m) => { needs('discord'); const id = String(m.id); return m.mute === undefined ? latest(`voix ${id}`, Math.round(num(m.v, 0, 200)), newest, (volume) => discord.person(id, { volume })) : discord.person(id, { mute: !!m.mute }); },
-    look: (m) => { store.setLook(Object(m.look)); all(layout()); all({ t: 'sync' }); },
+    look: (m, ws) => { const { size, ...l } = Object(m.look); if (size !== undefined && !store.setSize(ws.deviceId, size)) l.size = size; if (size !== undefined) tellScreens(); store.setLook(l); all(layout()); all({ t: 'sync' }); },
     arrange: (m) => { store.arrange(m.id, { size: m.size, cols: m.cols, at: m.at }); all(layout()); all({ t: 'sync' }); },
     mixer: async (m, ws) => send(ws, { t: 'mixer', apps: (await win.run('mixer')).split('\n').filter(Boolean).map((l) => { const [name, v, mu] = l.split('\t'); const n = name.toLowerCase(); if (!store.data.logos[n] && !noLogo.has(n) && !heard.has(n)) { heard.add(n); findLogos(); } return { name, volume: Number(v), muted: mu === '1', icon: store.data.logos[n] ?? null }; }) }),
   };
@@ -282,8 +282,12 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
     const port = server.address().port;
     return { stable: `http://${localName()}:${port}`, ips: (await lanAddresses()).map((a) => `http://${a}:${port}`) };
   };
+  // Invitation montrée sur le PC : le QR code contient un secret, et le code à 6 chiffres sert quand on ne peut pas scanner.
+  // Elle dure 5 minutes, marche une seule fois, et tombe après 10 mauvais codes.
+  let invite = null; const invited = (left = 0) => (invite && invite.until - Date.now() > left ? invite : null);
+  const same = (a, b) => { const x = Buffer.from(String(a ?? '')), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
   const dropDevice = (id) => { store.removeDevice(id); wss.clients.forEach((w) => { if (w.deviceId === id) w.close(4001); }); };
-  const session = (req, res, name, stay) => { const pc = isLocal(req), before = new Set(store.data.devices.map((d) => d.id)); const token = store.addDevice(name, !stay, pc); const now = new Set(store.data.devices.map((d) => d.id)); wss.clients.forEach((w) => { if (before.has(w.deviceId) && !now.has(w.deviceId)) w.close(4001); }); return reply(res, 200, {}, { 'Set-Cookie': `${COOKIE}=${token}; Path=/;${stay ? ' Max-Age=34560000;' : ''} HttpOnly; SameSite=Strict` }); };
+  const session = (req, res, { device: name, uid }, stay) => { const pc = isLocal(req), before = new Set(store.data.devices.map((d) => d.id)); const token = store.addDevice(name, !stay, pc, uid); const now = new Set(store.data.devices.map((d) => d.id)); wss.clients.forEach((w) => { if (before.has(w.deviceId) && !now.has(w.deviceId)) w.close(4001); }); return reply(res, 200, {}, { 'Set-Cookie': `${COOKIE}=${token}; Path=/;${stay ? ' Max-Age=34560000;' : ''} HttpOnly; SameSite=Strict` }); };
 
   // ----- Logos : on reprend l'icône des applis installées sur ce PC -----
   async function listApps() {
@@ -340,14 +344,16 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       return { text: await perform(a, ctx) };
     },
     'GET logos': async () => { await findLogos(); return { logos: store.data.logos }; },
-    'GET devices': async (req) => ({ me: store.deviceFor(cookie(req)).id, urls: await urls(), devices: store.data.devices.map(({ id, name, added, pc, screen }) => ({ id, name, nick: store.nickOf({ name, screen }), added, pc: pc ?? name === 'Ce PC', screen, online: online().has(id) })) }),
+    'GET devices': async (req) => ({ me: store.deviceFor(cookie(req)).id, invite: invited()?.id ?? null, urls: await urls(), devices: store.data.devices.map(({ id, name, added, pc, screen }) => ({ id, name, nick: store.nickOf({ name, screen }), added, pc: pc ?? name === 'Ce PC', screen, online: online().has(id) })) }),
     'GET qr': async (req, url) => {
       const u = await urls();
       const base = url.searchParams.get('via') === 'ip' ? u.ips[0] : u.stable;
       if (!base) throw oops(404, 'Aucun réseau trouvé');
-      return { svg: await QRCode.toString(base + '/', { type: 'svg', margin: 1, color: { dark: '#000000ff', light: '#ffffffff' } }) };
+      const i = invited(60000) ?? (invite = { id: crypto.randomBytes(6).toString('hex'), secret: crypto.randomBytes(18).toString('base64url'), code: String(crypto.randomInt(1000000)).padStart(6, '0'), until: Date.now() + 5 * 60000, bad: 0 });
+      return { invite: i.id, code: i.code, svg: await QRCode.toString(`${base}/#lien=${i.secret}`, { type: 'svg', margin: 1, color: { dark: '#000000ff', light: '#ffffffff' } }) };
     },
     'PUT device': async (req) => { const d = await json(req); let name; try { name = store.rename(d.id, d.name); } catch (e) { throw oops(400, e.message); } tellScreens(); return { name }; },
+    'DELETE invite': async () => { invite = null; return {}; },
     'DELETE device': async (req, url) => {
       dropDevice(url.searchParams.get('id'));
       return {};
@@ -384,7 +390,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       const d = await json(req), title = String(d.title ?? '').trim().slice(0, 300), artist = String(d.artist ?? '').trim().slice(0, 300), text = String(d.text ?? '').trim(); if (!title) throw oops(400, 'Choisis un titre'); if (text.length > 60000) throw oops(400, 'Ce texte est trop long');
       lyrics.set({ title, artist }, text); all({ t: 'parolesneuves' }); return { ok: true };
     },
-    'PUT look': async (req) => { const look = store.setLook(await json(req)); all(layout()); return { look }; },
+    'PUT look': async (req) => { const { device, ...d } = await json(req); if (device && d.size !== undefined && store.setSize(device, d.size)) { delete d.size; tellScreens(); } const look = store.setLook(d); all(layout()); return { look }; },
     'PUT settings': async (req) => { const d = await json(req), was = store.data.settings; store.data.settings = cleanSettings({ ...was, ...d, ext: { ...was.ext, ...Object(d.ext) } }); store.save(); wake(); all(layout()); if (store.data.settings.lang !== was.lang) all({ t: 'langue' }); if (ext().obs) all(obsView()); if (ext().discord) all(voiceView()); if (ext().sounds) all(soundsView()); if (ext().twitch) all(twitchView()); if (ext().kick) all(kickView()); refresh(true); return { settings: store.data.settings }; },
     'GET discord': async () => ({ ...discord.status, redirect: REDIRECT }),
     'POST discord': async (req) => { const d = await json(req); try { await discord.link(String(d.id ?? '').trim(), String(d.secret ?? '').trim()); } catch (e) { throw oops(400, e.message); } return discord.status; },
@@ -440,14 +446,21 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       if (store.account) throw oops(409, 'Un compte existe déjà');
       const d = await json(req);
       try { await store.createAccount(d.user, d.password); } catch (e) { throw oops(e.code === 'EEXIST' ? 409 : 400, e.code === 'EEXIST' ? 'Un compte existe déjà' : e.message); }
-      return session(req, res, d.device, d.stay !== false);
+      return session(req, res, d, d.stay !== false);
     }
     // Mot de passe oublié : seulement sur le PC, là où sont déjà les fichiers. Tous les appareils doivent se reconnecter.
     if (p === '/api/forgot' && req.method === 'POST') {
       if (!isLocal(req)) throw oops(403, 'Le mot de passe se change sur le PC');
       if (!store.account) throw oops(409, "Crée d'abord ton compte sur le PC");
       const d = await json(req); try { await store.createAccount(d.user, d.password, true); } catch (e) { throw oops(400, e.message); }
-      tries.clear(); wss.clients.forEach((w) => w.close(4001)); return session(req, res, d.device, d.stay !== false);
+      tries.clear(); invite = null; wss.clients.forEach((w) => w.close(4001)); return session(req, res, d, d.stay !== false);
+    }
+    if (p === '/api/pair' && req.method === 'POST') {
+      const ip = req.socket.remoteAddress; guard(ip);
+      const d = await json(req), i = invited(); if (!store.account) throw oops(409, "Crée d'abord ton compte sur le PC");
+      if (!i || !(d.secret ? same(d.secret, i.secret) : same(d.code, i.code))) { missed(ip); if (i && ++i.bad >= 10) invite = null; throw oops(403, d.secret ? 'Ce QR code ne marche plus. Tape le code affiché sur le PC, ou scanne le nouveau.' : 'Ce code est faux ou ne marche plus. Regarde celui affiché sur le PC.'); }
+      invite = null; tries.delete(ip); // une seule fois
+      return session(req, res, d, d.stay !== false);
     }
     if (p === '/api/login' && req.method === 'POST') {
       const ip = req.socket.remoteAddress; guard(ip);
@@ -456,7 +469,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       missed(ip); // compté avant la vérification, pour que des essais simultanés comptent tous
       if (!(await store.checkLogin(d.user, d.password))) throw oops(403, 'Pseudo ou mot de passe incorrect');
       tries.delete(ip);
-      return session(req, res, d.device, d.stay !== false);
+      return session(req, res, d, d.stay !== false);
     }
     if (p === '/api/logout' && req.method === 'POST') {
       const dev = store.deviceFor(cookie(req)); if (dev) dropDevice(dev.id);

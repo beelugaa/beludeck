@@ -113,7 +113,7 @@ test('taille et apparence : changées au téléphone, visibles sur le PC, et gar
   ws.send(JSON.stringify({ t: 'arrange', id: buttons[1].id, size: 'wide', cols: 4, at: [2, 8] })); await ws.next('sync');
   ws.send(JSON.stringify({ t: 'look', look: { size: 0, style: 'color', gap: 'x' } })); await ws.next('sync');
   let c = (await pcCall('GET', '/api/admin/config')).json();
-  assert.equal(c.buttons[1].size, 'wide'); assert.deepEqual(c.buttons[1].pos, { 4: [2, 8] }); assert.deepEqual([c.look.size, c.look.style, c.look.gap], [0, 'color', 1]);
+  assert.equal(c.buttons[1].size, 'wide'); assert.deepEqual(c.buttons[1].pos, { 4: [2, 8] }); assert.deepEqual([Object.values(new Store(dir).data.sizes)[0], c.look.style, c.look.gap], [0, 'color', 1]);
   assert.equal(c.buttons.length, buttons.length); assert.deepEqual(new Store(dir).data.look, c.look);
   await pcCall('PUT', '/api/admin/look', { body: { round: 2 } }); assert.ok(await ws.next('layout', (x) => x.look.round === 2 && x.look.size === 0));
   ws.send(JSON.stringify({ t: 'arrange', id: 'nope', size: 'big' })); assert.equal((await ws.next('done')).ok, false);
@@ -398,11 +398,25 @@ test('extension Jeux retirée : ses boutons partent, le reste du deck est intact
   const s = new Store(dir); assert.ok(!fs.readdirSync(dir).some((f) => f.includes('abime'))); assert.deepEqual(s.data.buttons.map((b) => b.label), ['Vocal', 'Verrou', 'Suite', 'Dossier']); assert.equal(s.data.buttons[1].long, undefined); assert.equal(s.data.buttons[2].action.steps.length, 1); assert.deepEqual(s.data.buttons[3].children.map((b) => b.label), ['Micro']); assert.deepEqual(s.data.settings.ext, { spotify: true, discord: true, twitch: true, sounds: true, obs: true, medal: true, youtube: true, kick: true, cat: false }); assert.equal(s.data.look.size, 1);
 });
 
-test('un seul appareil : le nouveau déconnecte l\'ancien, jamais le PC', async (t) => {
-  const { deck, pcCall, socket, pairPhone } = await setup(t); const one = await pairPhone(), ws = await socket(one); await ws.next('layout'); const closed = new Promise((r) => ws.on('close', r));
-  const two = await pairPhone(); await closed; await assert.rejects(socket(one)); const w2 = await socket(two); await w2.next('layout'); w2.close();
-  assert.equal(deck.store.data.devices.length, 2); assert.equal((await pcCall('GET', '/api/admin/config')).status, 200);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-')); fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ buttons: [], devices: [{ id: 'a', name: 'Ce PC', added: '1' }, { id: 'b', name: 'iPhone', added: '2' }, { id: 'c', name: 'Ce PC', added: '3' }, { id: 'd', name: 'iPhone (écran)', added: '1', seen: '9' }] })); assert.deepEqual(new Store(dir).data.devices.map((d) => d.id), ['a', 'c', 'd']); fs.rmSync(dir, { recursive: true });
+test('plusieurs appareils : ils restent connectés ensemble, le même navigateur se remplace', async (t) => {
+  const { deck, call, jar, socket, phoneHost, pairPhone } = await setup(t), S = deck.store, uid = (c) => c.repeat(24), enter = async (device, id) => jar(await call('POST', '/api/login', { host: phoneHost, body: { user: 'beluga', password: 'motdepasse-test', device, uid: id } })), phones = () => S.data.devices.filter((d) => !d.pc);
+  await pairPhone(); const a = await enter('iPhone', uid('a')); assert.equal(phones().length, 1); const w1 = await socket(a), b = await enter('iPad', uid('b')), w2 = await socket(b); await w1.next('layout'); await w2.next('layout'); assert.equal(w1.readyState, 1); assert.equal(phones().length, 2);
+  const gone = new Promise((r) => w1.on('close', r)), a2 = await enter('iPhone', uid('a')); assert.equal(await gone, 4001); await assert.rejects(socket(a)); assert.equal(phones().length, 2); assert.equal(w2.readyState, 1); w2.close();
+  for (let i = 0; i < 9; i++) await enter('Navigateur', String(i).repeat(24)); assert.equal(phones().length, 8); assert.ok(a2);
+});
+test('taille des boutons propre à chaque appareil, le reste commun', async (t) => {
+  const { deck, call, jar, socket, phoneHost, pcCall } = await setup(t), S = deck.store, enter = async (device, c) => socket(jar(await call('POST', '/api/login', { host: phoneHost, body: { user: 'beluga', password: 'motdepasse-test', device, uid: c.repeat(24) } }))), scr = (w, h, kind) => JSON.stringify({ t: 'screen', w, h, sw: w, sh: h, kind, grid: { x: 0, y: 0, w, h } });
+  const tel = await enter('iPhone', 'a'), tab = await enter('iPad', 'b'); tel.send(scr(390, 844, 'iphone')); tab.send(scr(810, 1080, 'ipad')); const wait = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(f()); }; await wait(() => S.data.devices.filter((d) => d.screen).length === 2);
+  tab.send(JSON.stringify({ t: 'look', look: { size: 3 } })); const id = (n) => S.data.devices.find((d) => d.name === n).id; await wait(() => S.lookFor(id('iPad')).size === 3); assert.equal(S.lookFor(id('iPhone')).size, 2); assert.equal(S.data.look.size, 2);
+  await pcCall('PUT', '/api/admin/look', { body: { size: 0, device: id('iPhone') } }); await tel.next('layout', (m) => m.look.size === 0); assert.equal(S.lookFor(id('iPad')).size, 3); await pcCall('PUT', '/api/admin/look', { body: { gap: 2 } }); await tab.next('layout', (m) => m.look.gap === 2 && m.look.size === 3); tel.close(); tab.close();
+});
+test('QR code et code à 6 chiffres : une fois, 5 minutes, jamais devinables', async (t) => {
+  const { call, pcCall, phoneHost, socket, jar } = await setup(t), pair = (body) => call('POST', '/api/pair', { host: phoneHost, body: { device: 'iPhone', ...body } }), qr = async () => (await pcCall('GET', '/api/admin/qr')).json();
+  assert.equal((await pair({ code: '000000' })).status, 403); const q = await qr(); assert.match(q.code, /^\d{6}$/); assert.equal((await qr()).code, q.code); assert.equal((await pair({ secret: 'x'.repeat(24) })).status, 403); assert.equal((await pair({})).status, 403);
+  const ok = await pair({ code: q.code }); assert.equal(ok.status, 200); const ws = await socket(jar(ok)); await ws.next('layout'); ws.close(); assert.equal((await pair({ code: q.code })).status, 403); assert.equal((await pcCall('GET', '/api/admin/devices')).json().invite, null);
+  const n = await qr(); assert.notEqual(n.invite, q.invite); await pcCall('DELETE', '/api/admin/invite'); assert.equal((await pair({ code: n.code })).status, 403); assert.equal((await call('GET', '/api/admin/qr', { host: phoneHost })).status, 403);
+  const now = Date.now, last = await qr(); Date.now = () => now() + 5 * 60000 + 1; try { assert.equal((await pair({ code: last.code })).status, 403); } finally { Date.now = now; }
+  let s; for (let i = 0; i < 6; i++) s = (await pair({ code: 'abcdef' })).status; assert.equal(s, 429);
 });
 test('appareils reconnus : iPhone, iPad, Android, et inconnus', async () => {
   const { identify, describe, BEZEL } = await import('../public/phone.js'); const D = (ua, pf, to, w, h, top = 0) => { const s = { ...identify(ua, pf, to), w, h, sw: w, sh: h, top }, r = describe(s); assert.ok(BEZEL[r.look]); return [r.name, r.look]; };

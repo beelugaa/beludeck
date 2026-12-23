@@ -6,7 +6,7 @@ Ton téléphone ou ta tablette devient une console de boutons pour ton PC, par l
 
 1. Ouvre **Belu'Deck** depuis le raccourci du Bureau.
 2. Si Windows demande une autorisation réseau, accepte pour les réseaux **privés**.
-3. Clique sur **Connecter un appareil** et scanne le QR code avec le téléphone, puis connecte-toi avec ton compte.
+3. Clique sur **Connecter un appareil** et scanne le QR code avec le téléphone : il se connecte tout seul. Tu peux relier plusieurs appareils.
 4. Le téléphone t'explique comment l'ajouter à l'écran d'accueil, selon ton appareil (aussi dans ••• plus tard).
 
 Coche **Rester connecté** pour ne pas retaper ton mot de passe quand tu rouvres l'appli.

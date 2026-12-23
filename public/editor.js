@@ -171,7 +171,6 @@ $('tidy').onclick = () => {
 let screens = [], shown_ = null;
 const MODEL = { id: 'model', name: 'iPhone', w: 390, h: 844, grid: { x: 14, y: 200, w: 362, h: 644 }, music: { x: 14, y: 62, w: 362, h: 70 }, volume: { x: 14, y: 144, w: 362, h: 42 }, other: null };
 const found = (x) => (x.kind ? describe(x).name : x.screen && describe(x.screen).name) || x.name, titleOf = (x) => x.nick || (EN ? tr(found(x)).replace(' ou ', ' or ') : found(x));
-const nameOf = (x) => `${titleOf(x)}, ${x.online ? 'en ligne' : 'hors ligne'}`;
 let side = null; // sens montré, si différent de celui du téléphone
 const device = () => (screens.find((x) => x.id === shown_) ?? [...screens].sort((a, b) => b.online - a.online || String(b.seen).localeCompare(String(a.seen)))[0] ?? MODEL);
 const wideOne = (q) => q.w > q.h;
@@ -180,7 +179,7 @@ const current = () => { const d = device(); return side !== null && d.other && w
 function arranged(s) {
   if (isWide(s.w, s.h)) {
     const x = Math.min(s.grid.x, s.music?.x ?? 1e9, s.volume?.x ?? 1e9), a = s.area ?? { x, y: s.grid.y, w: s.grid.x + s.grid.w - x, h: s.grid.h };
-    const g = metrics(cfg.look, { ...a, wide: true }).w, w = a.w - g - BETWEEN, y = a.y + HEAD + SPACE, end = a.y + a.h, flip = cfg.look.music === 'bottom' && cfg.look.volume === 'top';
+    const g = metrics(deckLook(), { ...a, wide: true }).w, w = a.w - g - BETWEEN, y = a.y + HEAD + SPACE, end = a.y + a.h, flip = cfg.look.music === 'bottom' && cfg.look.volume === 'top';
     const vh = s.volume ? s.volume.h : 0, mh = end - y - (vh ? vh + SPACE : 0);
     return { ...s, wide: true, area: a, head: { x: a.x, y: a.y, w, h: HEAD }, grid: { x: a.x + a.w - g, y: a.y, w: g, h: a.h }, music: s.music && { x: a.x, y: flip ? y + vh + SPACE : y, w, h: mh }, volume: s.volume && { x: a.x, y: flip ? y : end - vh, w, h: vh } };
   }
@@ -201,7 +200,7 @@ function frame() {
   f.dataset.look = who.look; f.classList.toggle('lying', across); f.style.cssText = `width:${W}px;height:${H}px;border-width:${bz.map((n) => `${n}px`).join(' ')};zoom:${Math.max(.3, k)}`;
   if (['island', 'notch', 'punch', 'home', 'tabhome'].includes(who.look)) f.prepend(h('span', { className: 'ghost cut' }));
   const at = (n, q) => { n.style.left = `${q.x}px`; n.style.top = `${q.y}px`; n.style.width = `${q.w}px`; n.style.height = `${q.h}px`; };
-  board.style.cssText = ''; cols = dress(board, cfg.look, s.wide ? { ...s.area, wide: true } : { w: s.grid.w }).cols; at(board, s.grid);
+  board.style.cssText = ''; cols = dress(board, deckLook(), s.wide ? { ...s.area, wide: true } : { w: s.grid.w }).cols; at(board, s.grid);
   const head = h('div', { className: 'ghost head' }, h('b', { textContent: trail.length > page().length ? listAt(trail.slice(0, -1)).find((b) => b.id === trail.at(-1))?.label || 'Dossier' : 'Deck' }), ...['sliders-horizontal', 'ellipsis'].map((n) => h('span', { className: 'round' }, glyph(n)))); at(head, s.head); f.prepend(head);
   for (const [key, q, name] of [['music', s.music, 'Musique'], ['volume', s.volume, 'Volume']]) if (q) {
     const g = h('div', { className: 'ghost zone', tabIndex: 0, title: s.wide ? '' : 'Clique, ou glisse vers le haut ou le bas' }); g.setAttribute('role', 'button'); g.setAttribute('aria-label', name); g.dataset.zone = key;
@@ -217,23 +216,25 @@ function frame() {
   }
   $('shape').textContent = `${cols} par ligne`; $('tidy').hidden = !seen().some((b) => b.pos?.[cols]);
   const d = device();
-  $('screens').replaceChildren(...(screens.length > 1 ? [segments(screens.map((x) => [x.id, x.name]), d.id, (v) => { shown_ = v; side = null; drawBoard(); })] : []),
+  $('screens').replaceChildren(...(screens.length > 1 ? [segments(screens.map((x) => [x.id, titleOf(x)]), d.id, (v) => { shown_ = v; side = null; drawBoard(); if (!sel && !adding) drawPanel(); })] : []),
     ...(d.other ? [segments([[false, 'Vertical'], [true, 'Horizontal']], wideOne(s), (v) => { side = v; drawBoard(); })] : []),
     ...(d === MODEL ? [h('p', { className: 'hint', textContent: 'Ouvre le deck sur ton téléphone pour voir ici son vrai écran.' })] : []));
 }
+const newestFirst = (a, b) => b.online - a.online || String(b.seen).localeCompare(String(a.seen));
 function gotScreens(m) {
-  // Un même appareil a pu se connecter plusieurs fois : on garde sa dernière visite
-  const last = new Map(); for (const x of m.list) { const o = last.get(x.name); if (!o || x.online > o.online || (x.online === o.online && String(x.seen) > String(o.seen))) last.set(x.name, x); }
-  screens = [...last.values()];
+  // Un même appareil a pu se connecter plusieurs fois : hors ligne, on garde seulement sa dernière visite
+  const was = device(), n = screens.length, same = (a, b) => a.name.replace(/ \(.*$/, '') === b.name.replace(/ \(.*$/, '') && [a.sw, a.sh].sort().join() === [b.sw, b.sh].sort().join();
+  screens = []; for (const x of [...m.list].sort(newestFirst)) if (x.online || !screens.some((y) => same(x, y))) screens.push(x);
   if (m.changed) side = null;
   if (m.changed && screens.some((x) => x.id === m.changed)) shown_ = m.changed; // on suit l'appareil qu'on a en main
   drawLink(); if (!dragId) drawBoard();
+  if ((was.id !== device().id || was.size !== device().size || n !== screens.length) && !sel && !adding && !$('panel').contains(document.activeElement)) drawPanel();
 }
 // En haut à droite : l'appareil relié, ou l'invitation à en connecter un
 function drawLink() {
-  const x = [...screens].sort((a, b) => b.online - a.online || String(b.seen).localeCompare(String(a.seen)))[0], b = $('link'); b.classList.toggle('known', !!x); b.classList.toggle('on', !!x?.online);
+  const x = [...screens].sort(newestFirst)[0], on = screens.filter((y) => y.online), b = $('link'); b.classList.toggle('known', !!x); b.classList.toggle('on', !!x?.online);
   if (!x) { b.title = ''; return b.replaceChildren('Connecter un appareil'); }
-  b.title = nameOf(x); b.replaceChildren(h('i'), glyph(/ipad|tab/.test(x.kind) || (x.kind === 'other' && Math.min(x.w, x.h) >= 600) ? 'tablet' : 'smartphone'), h('b', { textContent: titleOf(x) }), ...(x.online ? [] : ['hors ligne']));
+  b.title = screens.map(titleOf).join(', '); b.replaceChildren(h('i'), glyph(/ipad|tab/.test(x.kind) || (x.kind === 'other' && Math.min(x.w, x.h) >= 600) ? 'tablet' : 'smartphone'), h('b', { textContent: on.length > 2 ? `${on.length} appareils` : (on.length ? on : [x]).map(titleOf).join(', ') }), ...(x.online ? [] : ['hors ligne']));
 }
 new ResizeObserver(() => { if (cfg && !dragId) drawBoard(); }).observe($('room'));
 
@@ -366,11 +367,14 @@ addEventListener('keydown', (e) => {
 });
 
 /* ---------- Apparence partagée avec le téléphone ---------- */
+// La taille des boutons se règle pour l'appareil affiché, le reste vaut partout
+const deckLook = () => ({ ...cfg.look, size: device().size ?? cfg.look.size });
+async function setSize(v) { const d = device(); if (!d.name || d === MODEL) return setLook({ size: v }); d.size = v; drawBoard(); if (!sel && !adding) drawPanel(); try { await api('PUT', 'look', { size: v, device: d.id }); status('Enregistré'); } catch (e) { status(e.message, true); } }
 async function setLook(change) { cfg.look = { ...cfg.look, ...change }; drawBoard(); if (!sel && !adding) drawPanel(); try { await api('PUT', 'look', change); status('Enregistré'); } catch (e) { status(e.message, true); } }
 function lookPanel() {
-  return h('section', { className: 'card' }, h('h3', { textContent: 'Apparence du deck' }), h('p', { className: 'hint', textContent: 'La même sur le PC, le téléphone et la tablette.' }),
+  return h('section', { className: 'card' }, h('h3', { textContent: 'Apparence du deck' }), h('p', { className: 'hint', textContent: screens.length > 1 ? 'La même partout, sauf la taille des boutons, que tu règles pour chaque appareil.' : 'La même sur le PC, le téléphone et la tablette.' }),
     ...fondFields(),
-    ...LOOKS.map(([key, title, options]) => h('div', { className: 'field' }, h('span', { className: 'name', textContent: title }), segments(options, cfg.look[key], (v) => setLook({ [key]: v })))),
+    ...LOOKS.map(([key, title, options]) => h('div', { className: 'field' }, h('span', { className: 'name', textContent: title }, ...(key === 'size' && screens.length > 1 ? [h('small', { textContent: titleOf(device()) })] : [])), segments(options, deckLook()[key], (v) => (key === 'size' ? setSize(v) : setLook({ [key]: v }))))),
     h('div', { className: 'field' }, check('Afficher les noms', cfg.look.names, (v) => setLook({ names: v })), check('Lueur de la pochette en fond, sur le téléphone', cfg.look.glow, (v) => setLook({ glow: v }))));
 }
 /* ---------- Fond et transparence ---------- */
@@ -663,7 +667,7 @@ $('upGo').onclick = async () => {
 /* ---------- Options ---------- */
 $('openOptions').onclick = async () => {
   const on = Object.entries(EXTENSIONS).filter(([id]) => cfg.settings.ext[id]).map(([, n]) => n); $('optExtText').textContent = on.length ? on.join(', ') : 'Aucune installée'; $('lang').value = cfg.settings.lang ?? 'auto'; $('optSong').hidden = !cfg.settings.ext.spotify; $('options').showModal(); drawAccounts(); wakeExt();
-  try { const x = (await api('GET', 'devices')).devices.find((y) => !y.pc); $('optDevices').textContent = x ? nameOf(x) : 'Aucun pour le moment'; } catch { /* sans détail */ }
+  try { const x = (await api('GET', 'devices')).devices.filter((y) => !y.pc); $('optDevices').textContent = x.length ? x.map(titleOf).join(', ') : 'Aucun pour le moment'; } catch { /* sans détail */ }
 };
 $('closeOptions').onclick = () => $('options').close(); $('optPair').onclick = () => { $('options').close(); $('link').click(); };
 $('lang').onchange = async () => { try { await api('PUT', 'settings', { lang: $('lang').value }); location.reload(); } catch (e) { toast(e.message); } };
@@ -702,14 +706,15 @@ async function pickApp(a, b, touch, redraw) {
 $('closeApps').onclick = () => $('apps').close();
 
 /* ---------- Appareils ---------- */
-let via = 'stable', pairTimer, shown = '';
+const spaced = (c) => `${c.slice(0, 3)} ${c.slice(3)}`, endInvite = () => { given = ''; api('DELETE', 'invite').catch(() => {}); };
+let via = 'stable', pairTimer, shown = '', given = '';
 async function drawDevices() {
   try {
     const d = await api('GET', 'devices');
     const url = via === 'ip' ? d.urls.ips[0] : d.urls.stable;
     $('addr').textContent = url ?? 'Aucun réseau trouvé';
     $('via').textContent = via === 'ip' ? 'Revenir au nom du PC' : "Ça ne s'ouvre pas ? Utiliser l'adresse IP";
-    if (shown !== url) { shown = url; $('qr').innerHTML = url ? (await api('GET', `qr?via=${via}`)).svg : ''; }
+    if (shown !== url || !d.invite || d.invite !== given) { shown = url; if (url) { const q = await api('GET', `qr?via=${via}`); given = q.invite; $('qr').innerHTML = q.svg; $('pairCode').textContent = spaced(q.code); } else { $('qr').innerHTML = ''; $('pairCode').textContent = ''; } }
     const others = d.devices.filter((x) => !x.pc);
     if ($('devices').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // il est en train d'écrire un nom
     $('devices').replaceChildren(...(others.length ? others.map((x) => h('li', {}, nameInput(x), h('span', { textContent: x.online ? 'en ligne' : 'hors ligne' }), h('button', { type: 'button', className: 'plain danger', textContent: 'Déconnecter', onclick: () => api('DELETE', `device?id=${x.id}`).then(() => { screens = screens.filter((y) => y.id !== x.id); drawLink(); return drawDevices(); }) }))) : [h('li', { textContent: 'Aucun appareil pour le moment.' })]));
@@ -724,7 +729,7 @@ function nameInput(x) {
 }
 $('via').onclick = () => { via = via === 'ip' ? 'stable' : 'ip'; drawDevices(); };
 $('link').onclick = () => { $('pairing').showModal(); drawDevices(); pairTimer = setInterval(drawDevices, 2000); };
-$('pairing').onclose = () => clearInterval(pairTimer);
+$('pairing').onclose = () => { clearInterval(pairTimer); endInvite(); };
 $('closePair').onclick = () => $('pairing').close();
 
 /* ---------- Guide de démarrage ---------- */
@@ -736,7 +741,7 @@ function openGuide(first = false) {
   // Première fois : on coche d'avance les applis déjà installées sur le PC
   if (first) { const g = guide; api('GET', 'apps').then(({ apps }) => { if (guide !== g || g.touched || g.step) return; const has = (n) => apps.some((a) => a.name.toLowerCase().startsWith(n)); for (const [id, n] of [['spotify', 'spotify'], ['discord', 'discord'], ['obs', 'obs studio'], ['medal', 'medal']]) if (has(n)) g.ext.add(id); drawGuide(); }).catch(() => {}); }
 }
-const GUIDE = [['Tu utilises quoi ?', 'Choisis tes applis. Tu pourras en ajouter ou en enlever plus tard, dans Extensions.'], ['Choisis ton deck de départ', 'Tu pourras changer, déplacer et ajouter tous les boutons que tu veux.'], ['Connecte ton téléphone ou ta tablette', "Scanne le QR code avec l'appareil photo, sur le même Wi-Fi que le PC, puis connecte-toi avec le même compte."]];
+const GUIDE = [['Tu utilises quoi ?', 'Choisis tes applis. Tu pourras en ajouter ou en enlever plus tard, dans Extensions.'], ['Choisis ton deck de départ', 'Tu pourras changer, déplacer et ajouter tous les boutons que tu veux.'], ['Connecte ton téléphone ou ta tablette', "Scanne le QR code avec l'appareil photo, sur le même Wi-Fi que le PC : il se connecte tout seul."]];
 function drawGuide() {
   const g = guide, [title, text] = GUIDE[g.step], body = $('guideBody'); clearInterval(g.timer); $('guideTitle').textContent = title; $('guideText').textContent = text; $('guideStep').textContent = `${g.step + 1} / 3`; $('guideBack').hidden = !g.step; $('guideSkip').hidden = g.step === 2; $('guideNext').textContent = g.step === 2 ? 'Terminer' : 'Continuer';
   if (g.step === 0) body.replaceChildren(h('div', { className: 'picks' }, ...Object.entries(EXTENSIONS).map(([id, name]) => {
@@ -747,9 +752,9 @@ function drawGuide() {
     body.replaceChildren(h('div', { className: 'decks' }, ...Object.entries(DECKS).map(([id, [name, sub]]) => pick(id, name, sub, ideasFor(id, guideOff(g.ext)).map((x) => [x[1], x[2]]))), g.first ? '' : pick('now', 'Garder mon deck', 'Rien ne change', now)));
   }
   if (g.step === 2) {
-    const qr = h('div', { id: 'guideQr' }), addr = h('b'), other = h('button', { type: 'button', className: 'plain' }), state = h('p', { className: 'seen' }); body.replaceChildren(h('div', { className: 'pairgrid' }, qr, h('div', {}, h('p', {}, 'Ou ouvre ', addr), h('p', {}, other), state)));
-    let ip = false; const show = async () => { try { const [r, d] = await Promise.all([api('GET', `qr?via=${ip ? 'ip' : 'stable'}`), api('GET', 'devices')]); qr.innerHTML = r.svg; addr.textContent = ip ? d.urls.ips[0] : d.urls.stable; other.textContent = ip ? 'Revenir au nom du PC' : "Ça ne s'ouvre pas ? Utiliser l'adresse IP"; } catch (e) { toast(e.message); } }; other.onclick = () => { ip = !ip; show(); }; show();
-    const look = () => { const x = screens.find((y) => y.online); state.className = `seen${x ? ' on' : ''}`; state.replaceChildren(h('i'), h('span', { textContent: x ? `${titleOf(x)} est connecté` : 'En attente de ton appareil…' })); }; look(); g.timer = setInterval(look, 700);
+    const qr = h('div', { id: 'guideQr' }), code = h('p', { className: 'code' }), addr = h('b'), other = h('button', { type: 'button', className: 'plain' }), state = h('p', { className: 'seen' }); body.replaceChildren(h('div', { className: 'pairgrid' }, qr, h('div', {}, h('p', {}, 'Sans QR code, ouvre ', addr, ' et tape ce code :'), code, h('p', {}, other), state)));
+    let ip = false; let mine = ''; const show = async () => { try { const [r, d] = await Promise.all([api('GET', `qr?via=${ip ? 'ip' : 'stable'}`), api('GET', 'devices')]); qr.innerHTML = r.svg; mine = r.invite; code.textContent = spaced(r.code); addr.textContent = ip ? d.urls.ips[0] : d.urls.stable; other.textContent = ip ? 'Revenir au nom du PC' : "Ça ne s'ouvre pas ? Utiliser l'adresse IP"; } catch (e) { toast(e.message); } }; other.onclick = () => { ip = !ip; show(); }; show();
+    const look = () => { const x = screens.find((y) => y.online); state.className = `seen${x ? ' on' : ''}`; state.replaceChildren(h('i'), h('span', { textContent: x ? `${titleOf(x)} est connecté` : 'En attente de ton appareil…' })); }; look(); let n = 0; g.timer = setInterval(() => { look(); if (++n % 4 === 0) api('GET', 'devices').then((d) => { if (guide === g && mine && d.invite !== mine) show(); }).catch(() => {}); }, 700);
   }
 }
 $('guideNext').onclick = async () => {
@@ -764,7 +769,7 @@ $('guideNext').onclick = async () => {
 $('guideBack').onclick = () => { guide.step--; drawGuide(); };
 $('guideSkip').onclick = () => $('guide').close();
 $('guide').onclose = () => {
-  const g = guide; guide = null; clearInterval(g.timer); localStorage.setItem('extensions-vues', '1'); if (!g.first && g.step === 2 && g.deck !== 'now') toast('Nouveau deck en place', () => { cfg.buttons = g.before; go([]); save(); });
+  const g = guide; guide = null; clearInterval(g.timer); if (g.step === 2) endInvite(); localStorage.setItem('extensions-vues', '1'); if (!g.first && g.step === 2 && g.deck !== 'now') toast('Nouveau deck en place', () => { cfg.buttons = g.before; go([]); save(); });
   // Il reste des applis à relier : on montre où
   if (g.step === 2 && [...g.ext].some((id) => LINK[id] && id !== 'sounds')) Promise.all([...g.ext].map((id) => read[id]?.())).then(() => { if ([...g.ext].some((id) => read[id] && !linkOf(id)?.configured) && !document.querySelector('dialog[open]')) openExt(); });
 };

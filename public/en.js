@@ -997,6 +997,21 @@ Pour streamer => Streaming
 Continuer => Continue
 Passer => Skip
 Terminer => Finish
+Il se connecte tout seul, sans mot de passe. => It connects by itself, no password needed.
+Sans QR code, ouvre => Without the QR code, open
+et tape ce code : => and type this code:
+Le code change toutes les 5 minutes et ne marche qu'une fois. Ne le montre pas en stream. => The code changes every 5 minutes and works only once. Don't show it on stream.
+Tes appareils => Your devices
+Connecte cet appareil => Connect this device
+Sur le PC, ouvre Belu'Deck et clique en haut à droite, sur « Connecter un appareil » ou sur le nom de ton appareil. Tape le code affiché. => On the PC, open Belu'Deck and click “Connect a device” or your device's name, at the top right. Type the code you see.
+Code à 6 chiffres => 6-digit code
+Utiliser mon mot de passe => Use my password
+Utiliser un code => Use a code
+Ce QR code ne marche plus. Tape le code affiché sur le PC, ou scanne le nouveau. => This QR code no longer works. Type the code shown on the PC, or scan the new one.
+Ce code est faux ou ne marche plus. Regarde celui affiché sur le PC. => This code is wrong or no longer works. Check the one shown on the PC.
+Scanne le QR code avec l'appareil photo, sur le même Wi-Fi que le PC : il se connecte tout seul. => Scan the QR code with your camera, on the same Wi-Fi as the PC: it connects by itself.
+{} appareils => {} devices
+La même partout, sauf la taille des boutons, que tu règles pour chaque appareil. => The same everywhere, except button size, which you set for each device.
 `;
 // Même mot français, autre sens selon l'endroit
 export const RECORD = { Enregistrer: 'Record', Titre: 'Title', Lecture: 'Play' };
