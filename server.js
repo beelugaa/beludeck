@@ -205,12 +205,11 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       const s = state?.media; if (!s?.title) return send(ws, { t: 'lyrics', key: '', none: true });
       const key = `${s.title}|${s.artist}`;
       const song = { title: s.title, artist: s.artist ?? '', album: s.album ?? '', dur: s.dur ?? 0, ...(spotify.now?.key === key && spotify.now.isrc && { isrc: spotify.now.isrc }) };
-      try { const r = await lyrics.find(song, m.again === true); if (!r) noteMissing(song); else if (r.synced) noteTiming(`${song.title} | paroles ${r.level === 'word' ? 'mot par mot' : 'ligne par ligne'} | ${r.from || 'lrclib'} | versions d'accord ${r.votes ?? 0} | calage ${lyrics.shiftOf(song, r.lines)} s`); send(ws, { t: 'lyrics', key, ...(r ?? { none: true }), shift: r?.synced ? lyrics.shiftOf(song, r.lines) : 0 }); }
+      try { const r = await lyrics.find(song, m.again === true); if (!r) noteMissing(song); else if (r.synced) noteTiming(`${song.title} | paroles ${r.level === 'word' ? 'mot par mot' : 'ligne par ligne'} | ${r.from || 'lrclib'} | versions d'accord ${r.votes ?? 0} | ${lyrics.why || 'ok'}`); send(ws, { t: 'lyrics', key, ...(r ?? { none: true }) }); }
       catch (e) { send(ws, { t: 'lyrics', key, error: e.message }); }
     },
     sing: (m, ws) => { ws.sing = !!m.on; if (ws.sing) checkAt = Math.min(checkAt, Date.now() + 800); },
     clock: (m, ws) => send(ws, { t: 'clock', a: num(m.a, 0, 1e15), b: Date.now() }),
-    calage: (m) => { const s = state?.media; if (!s?.title || m.key !== `${s.title}|${s.artist}`) return; lyrics.setShift({ title: s.title, artist: s.artist ?? '' }, num(m.v, -20, 20), num(m.ref, 0, 86400)); all({ t: 'calage', key: m.key, v: +Number(m.v).toFixed(2) }); },
     // Écrans des extensions
     // Table de sons : le téléphone ne donne que l'identifiant d'un son déjà choisi sur le PC
     pad: (m) => { needs('sounds'); const s = store.data.sounds.find((x) => x.id === m.id); if (!s) throw new Error("Ce son n'existe plus"); return perform(cleanAction({ type: 'sound', file: s.file, name: s.name, volume: s.volume }), ctx); },

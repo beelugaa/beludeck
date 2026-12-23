@@ -683,9 +683,16 @@ test('horloge de la musique : pause, reprise, avance et gros écart avec Spotify
   upd = T + 21000; base = 60.5; near(win(22, true), 61.5, 'Windows à jour : on le croit'); upd = T + 23000; base = 120; near(win(23.5, true), 120.5, 'avance dans le titre'); assert.equal(c.jumped, true);
   c.check(121.2, T + 24000); near(win(24.5, true), 121.5, 'petit écart : rien ne bouge'); c.check(124, T + 25000); c.check(125.1, T + 26000); near(win(26, true), 125, 'grand écart confirmé : corrigé'); assert.equal(c.read({ title: 'z', artist: 'b', playing: true, at: T + 27000, upd: T + 27000, pos: 0 }), 0);
 });
-test('calage : propre à un titre, gardé sur le PC, suivi si la source change', async (t) => {
-  const fetcher = async (u) => ({ ok: true, status: 200, json: async () => (u.includes('lrcmux') ? {} : u.includes('/search') ? [] : { trackName: 'Voyager', artistName: 'Daft Punk', duration: 227, syncedLyrics: '[00:10.00]un\n[00:14.00]deux' }) }), { socket, pairPhone, dir } = await setup(t, { lyrics: new Lyrics({ fetcher }) }), a = await socket(await pairPhone()); await a.next('state');
-  a.send('{"t":"lyrics"}'); const m = await a.next('lyrics'); assert.equal(m.shift, 0); a.send(JSON.stringify({ t: 'calage', key: m.key, v: -.6, ref: 10 })); assert.equal((await a.next('calage')).v, -.6); a.send('{"t":"lyrics"}'); assert.equal((await a.next('lyrics')).shift, -.6);
-  const l = new Lyrics({ fetcher, file: path.join(dir, 'mes-paroles.json') }), song = { title: 'Voyager', artist: 'Daft Punk' }; assert.equal(l.shiftOf(song, [{ t: 10 }]), -.6); assert.equal(l.shiftOf(song, [{ t: 11 }]), .4); assert.equal(l.shiftOf({ title: 'Autre', artist: 'X' }, [{ t: 10 }]), 0); l.setShift(song, 0, 10); assert.equal(l.shiftOf(song, [{ t: 10 }]), 0);
-  a.send('{"t":"clock","a":5}'); const k = await a.next('clock'); assert.equal(k.a, 5); assert.ok(Math.abs(k.b - Date.now()) < 1000); a.close();
+test('horloge de la musique : les petites erreurs de Windows ne font pas trembler les paroles', async () => {
+  const { SongClock } = await import('../lib/clock.js'), c = new SongClock(), T = 1e12, wrong = [0, .1, -.1, .4, 0, -.4, .1, .3, -.1, 0]; let worst = 0, last = -1;
+  for (let i = 0; i < 100; i++) { const k = Math.floor(i / 10), at = T + i * 500, p = c.read({ title: 'a', artist: 'b', playing: true, at, upd: T + k * 5000, pos: i * .5 + wrong[k] }); worst = Math.max(worst, Math.abs(p - i * .5)); assert.ok(p > last, 'jamais en arrière'); last = p; }
+  assert.ok(worst <= .1501, `écart ${worst}`);
+});
+test('paroles : un remix ne prend pas les temps de l’original', async () => {
+  const { sameVersion } = await import('../lib/lyrics.js'); for (const [a, b, ok] of [['T - Untel & Machin Remix', 'T', false], ['T - Untel Remix', 'T (Untel Remix)', true], ['T - Untel Remix', 'T (Autre Remix)', false], ['T - Remastered 2011', 'T', true], ['T (feat. X)', 'T', true], ['T (sped up)', 'T', false], ['T', 'T (Live)', false], ['T - Live', 'T (Live at Lyon)', true], ['Alive', 'Alive', true], ['T - Radio Edit', 'T', true]]) assert.equal(sameVersion(a, b), ok, `${a} / ${b}`);
+  const orig = (id) => ({ id, trackName: 'T', artistName: 'G', duration: 200, syncedLyrics: '[00:01.00]un vers\n[00:05.00]deux vers\n[00:09.00]trois vers', plainLyrics: 'un vers' }), fetcher = async (u) => (u.includes('/search') ? { ok: true, status: 200, json: async () => [orig(1), orig(2)] } : { ok: false, status: 404 });
+  const x = await new Lyrics({ fetcher }).find({ title: 'T - Untel Remix', artist: 'G', album: '', dur: 200 }); assert.equal(x.synced, false); assert.ok(x.lines.length); assert.equal((await new Lyrics({ fetcher }).find({ title: 'T', artist: 'G', album: '', dur: 200 })).synced, true);
+});
+test('horloge du PC donnée à la tablette', async (t) => {
+  const { socket, pairPhone } = await setup(t), a = await socket(await pairPhone()); a.send('{"t":"clock","a":5}'); const k = await a.next('clock'); assert.equal(k.a, 5); assert.ok(Math.abs(k.b - Date.now()) < 1000); a.close();
 });

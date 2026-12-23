@@ -818,8 +818,6 @@ Windows n'arrive pas à jouer ce son => Windows can't play this sound
 Windows n'arrive pas à lire ce son => Windows can't read this sound
 Ajouter à l'écran d'accueil => Add to home screen
 Apparence, aussi sur le PC => Appearance, also on the PC
-Avancer => Earlier
-Retarder => Later
 Clic droit => Right click
 Clic gauche => Left click
 D'accord => OK
@@ -1042,17 +1040,6 @@ Glisse-la en haut, en bas ou au milieu de tes boutons. Clique pour l'inverser. =
 Glisse-la au milieu de tes boutons => Drag it among your buttons
 Barre cachée => Bar hidden
 Barre déplacée => Bar moved
-Caler à l'oreille => Sync by ear
-Calé {} => Synced {}
-Calé pour ce titre => Synced for this song
-Touche une ligne au moment où tu l'entends. => Tap a line right when you hear it.
-Paroles, casque Bluetooth => Lyrics, Bluetooth headset
-Normal => Normal
-Retarder de 0,1 s => Delay by 0.1 s
-Retarder de 0,2 s => Delay by 0.2 s
-Retarder de 0,3 s => Delay by 0.3 s
-Retarder de 0,5 s => Delay by 0.5 s
-Avancer de 0,2 s => Advance by 0.2 s
 `;
 // Même mot français, autre sens selon l'endroit
 export const RECORD = { Enregistrer: 'Record', Titre: 'Title', Lecture: 'Play' };
