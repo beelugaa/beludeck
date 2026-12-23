@@ -5,6 +5,7 @@ import { EN, tr, trName } from './i18n.js';
 import { layout, settle, keepPlaces, resize, setCells, ruler, isPage, keys, pages, withBack } from './layout.js';
 import { IDEAS } from './ideas.js';
 import { EXTENSIONS, APPS, PANELS, extOf, isOff, appOf, fullLogo, usedBy, without as deckWithout } from './ext.js';
+import { DECKS, ideasFor, toButton } from './guide.js';
 import { describe, BEZEL, turned } from './phone.js';
 import { askLogin, logout, forgetIfAsked } from './login.js';
 const $ = (id) => document.getElementById(id);
@@ -110,7 +111,7 @@ function drawPages() {
   $('dropPage').hidden = !now || trail.length > 1;
 }
 $('dropPage').onclick = () => { const id = page()[0], i = cfg.buttons.findIndex((b) => b.id === id), p = cfg.buttons[i], n = pages(cfg.buttons).indexOf(id) + 1; cfg.buttons.splice(i, 1); go([]); save(); toast(p.children.length ? `Page ${n} et ses boutons supprimés` : `Page ${n} supprimée`, () => { cfg.buttons.splice(i, 0, p); go([id]); save(); }); };
-function addIdea([label, icon, color, action, logo = '', long]) { const b = structuredClone({ id: uid(), label, icon: { kind: 'set', name: icon }, color, logo, action, ...(long && { long }) }); here().push(b); change(); if (action.type === 'turn') turned_(action); else toast(`« ${label} » ajouté`, () => { const l = here(), i = l.indexOf(b); if (i >= 0) { l.splice(i, 1); change(); } }); }
+function addIdea(idea) { const b = toButton(idea, uid()), { label, action } = b; here().push(b); change(); if (action.type === 'turn') turned_(action); else toast(`« ${label} » ajouté`, () => { const l = here(), i = l.indexOf(b); if (i >= 0) { l.splice(i, 1); change(); } }); }
 
 /* ---------- Plateau ---------- */
 function drawBoard() {
@@ -169,7 +170,8 @@ $('tidy').onclick = () => {
 /* ---------- Le même écran que le téléphone ---------- */
 let screens = [], shown_ = null;
 const MODEL = { id: 'model', name: 'iPhone', w: 390, h: 844, grid: { x: 14, y: 200, w: 362, h: 644 }, music: { x: 14, y: 62, w: 362, h: 70 }, volume: { x: 14, y: 144, w: 362, h: 42 }, other: null };
-const nameOf = (x) => `${(x.screen && describe(x.screen).name) || x.name}, ${x.online ? 'en ligne' : 'hors ligne'}`;
+const found = (x) => (x.kind ? describe(x).name : x.screen && describe(x.screen).name) || x.name, titleOf = (x) => x.nick || (EN ? tr(found(x)).replace(' ou ', ' or ') : found(x));
+const nameOf = (x) => `${titleOf(x)}, ${x.online ? 'en ligne' : 'hors ligne'}`;
 let side = null; // sens montré, si différent de celui du téléphone
 const device = () => (screens.find((x) => x.id === shown_) ?? [...screens].sort((a, b) => b.online - a.online || String(b.seen).localeCompare(String(a.seen)))[0] ?? MODEL);
 const wideOne = (q) => q.w > q.h;
@@ -231,7 +233,7 @@ function gotScreens(m) {
 function drawLink() {
   const x = [...screens].sort((a, b) => b.online - a.online || String(b.seen).localeCompare(String(a.seen)))[0], b = $('link'); b.classList.toggle('known', !!x); b.classList.toggle('on', !!x?.online);
   if (!x) { b.title = ''; return b.replaceChildren('Connecter un appareil'); }
-  b.title = nameOf(x); b.replaceChildren(h('i'), glyph(/ipad|tab/.test(x.kind) || (x.kind === 'other' && Math.min(x.w, x.h) >= 600) ? 'tablet' : 'smartphone'), h('b', { textContent: describe(x).name || x.name }), ...(x.online ? [] : ['hors ligne']));
+  b.title = nameOf(x); b.replaceChildren(h('i'), glyph(/ipad|tab/.test(x.kind) || (x.kind === 'other' && Math.min(x.w, x.h) >= 600) ? 'tablet' : 'smartphone'), h('b', { textContent: titleOf(x) }), ...(x.online ? [] : ['hors ligne']));
 }
 new ResizeObserver(() => { if (cfg && !dragId) drawBoard(); }).observe($('room'));
 
@@ -709,13 +711,64 @@ async function drawDevices() {
     $('via').textContent = via === 'ip' ? 'Revenir au nom du PC' : "Ça ne s'ouvre pas ? Utiliser l'adresse IP";
     if (shown !== url) { shown = url; $('qr').innerHTML = url ? (await api('GET', `qr?via=${via}`)).svg : ''; }
     const others = d.devices.filter((x) => !x.pc);
-    $('devices').replaceChildren(...(others.length ? others.map((x) => h('li', {}, h('span', { textContent: nameOf(x) }), h('button', { type: 'button', className: 'plain danger', textContent: 'Déconnecter', onclick: () => api('DELETE', `device?id=${x.id}`).then(() => { screens = screens.filter((y) => y.id !== x.id); drawLink(); return drawDevices(); }) }))) : [h('li', { textContent: 'Aucun appareil pour le moment.' })]));
+    if ($('devices').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // il est en train d'écrire un nom
+    $('devices').replaceChildren(...(others.length ? others.map((x) => h('li', {}, nameInput(x), h('span', { textContent: x.online ? 'en ligne' : 'hors ligne' }), h('button', { type: 'button', className: 'plain danger', textContent: 'Déconnecter', onclick: () => api('DELETE', `device?id=${x.id}`).then(() => { screens = screens.filter((y) => y.id !== x.id); drawLink(); return drawDevices(); }) }))) : [h('li', { textContent: 'Aucun appareil pour le moment.' })]));
   } catch (e) { $('addr').textContent = e.message; }
+}
+// Le nom se change directement dans la liste. Vide : on reprend le nom trouvé tout seul.
+function nameInput(x) {
+  const i = h('input', { value: titleOf(x), maxLength: 30, spellcheck: false, ariaLabel: "Nom de l'appareil", title: 'Clique pour changer le nom' });
+  i.onkeydown = (e) => { if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); i.value = titleOf(x); i.blur(); } };
+  i.onblur = async () => { const n = i.value.trim(); if (n === titleOf(x)) return; try { x.nick = (await api('PUT', 'device', { id: x.id, name: n })).name; i.value = titleOf(x); } catch (e) { i.value = titleOf(x); toast(e.message); } };
+  return i;
 }
 $('via').onclick = () => { via = via === 'ip' ? 'stable' : 'ip'; drawDevices(); };
 $('link').onclick = () => { $('pairing').showModal(); drawDevices(); pairTimer = setInterval(drawDevices, 2000); };
 $('pairing').onclose = () => clearInterval(pairTimer);
 $('closePair').onclick = () => $('pairing').close();
+
+/* ---------- Guide de démarrage ---------- */
+// Trois étapes : ses applis, un deck déjà prêt, son téléphone. On peut le rouvrir depuis Paramètres.
+let guide = null;
+const guideOff = (e) => guide && Object.fromEntries(Object.keys(EXTENSIONS).map((id) => [id, e.has(id)]));
+function openGuide(first = false) {
+  $('options').close(); guide = { step: 0, first, ext: new Set(Object.keys(EXTENSIONS).filter((id) => cfg.settings.ext[id])), deck: first ? 'jour' : 'now', before: cfg.buttons, touched: !first, timer: 0 }; drawGuide(); $('guide').showModal();
+  // Première fois : on coche d'avance les applis déjà installées sur le PC
+  if (first) { const g = guide; api('GET', 'apps').then(({ apps }) => { if (guide !== g || g.touched || g.step) return; const has = (n) => apps.some((a) => a.name.toLowerCase().startsWith(n)); for (const [id, n] of [['spotify', 'spotify'], ['discord', 'discord'], ['obs', 'obs studio'], ['medal', 'medal']]) if (has(n)) g.ext.add(id); drawGuide(); }).catch(() => {}); }
+}
+const GUIDE = [['Tu utilises quoi ?', 'Choisis tes applis. Tu pourras en ajouter ou en enlever plus tard, dans Extensions.'], ['Choisis ton deck de départ', 'Tu pourras changer, déplacer et ajouter tous les boutons que tu veux.'], ['Connecte ton téléphone ou ta tablette', "Scanne le QR code avec l'appareil photo, sur le même Wi-Fi que le PC, puis connecte-toi avec le même compte."]];
+function drawGuide() {
+  const g = guide, [title, text] = GUIDE[g.step], body = $('guideBody'); clearInterval(g.timer); $('guideTitle').textContent = title; $('guideText').textContent = text; $('guideStep').textContent = `${g.step + 1} / 3`; $('guideBack').hidden = !g.step; $('guideSkip').hidden = g.step === 2; $('guideNext').textContent = g.step === 2 ? 'Terminer' : 'Continuer';
+  if (g.step === 0) body.replaceChildren(h('div', { className: 'picks' }, ...Object.entries(EXTENSIONS).map(([id, name]) => {
+    const logo = appPic(APPS[id]), b = h('button', { type: 'button', onclick: () => { g.touched = true; g.ext.has(id) ? g.ext.delete(id) : g.ext.add(id); b.setAttribute('aria-pressed', g.ext.has(id)); } }, logo ? h('img', { src: logo, alt: '' }) : setGlyph(ABOUT[id][0]), h('b', { textContent: name })); b.setAttribute('aria-pressed', g.ext.has(id)); return b; })));
+  if (g.step === 1) {
+    const small = (l) => h('span', { className: 'mini-deck' }, ...l.slice(0, 15).map(([n, c]) => h('i', { className: `c-${c}` }, glyph(n)))), now = g.before.filter((b) => !isPage(b)).map((b) => [b.icon.kind === 'set' ? b.icon.name : 'star', b.color]);
+    const pick = (id, name, sub, l) => { const b = h('button', { type: 'button', onclick: () => { g.deck = id; body.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); } }, small(l), h('b', { textContent: name }), h('small', { textContent: sub })); b.setAttribute('aria-pressed', g.deck === id); return b; };
+    body.replaceChildren(h('div', { className: 'decks' }, ...Object.entries(DECKS).map(([id, [name, sub]]) => pick(id, name, sub, ideasFor(id, guideOff(g.ext)).map((x) => [x[1], x[2]]))), g.first ? '' : pick('now', 'Garder mon deck', 'Rien ne change', now)));
+  }
+  if (g.step === 2) {
+    const qr = h('div', { id: 'guideQr' }), addr = h('b'), other = h('button', { type: 'button', className: 'plain' }), state = h('p', { className: 'seen' }); body.replaceChildren(h('div', { className: 'pairgrid' }, qr, h('div', {}, h('p', {}, 'Ou ouvre ', addr), h('p', {}, other), state)));
+    let ip = false; const show = async () => { try { const [r, d] = await Promise.all([api('GET', `qr?via=${ip ? 'ip' : 'stable'}`), api('GET', 'devices')]); qr.innerHTML = r.svg; addr.textContent = ip ? d.urls.ips[0] : d.urls.stable; other.textContent = ip ? 'Revenir au nom du PC' : "Ça ne s'ouvre pas ? Utiliser l'adresse IP"; } catch (e) { toast(e.message); } }; other.onclick = () => { ip = !ip; show(); }; show();
+    const look = () => { const x = screens.find((y) => y.online); state.className = `seen${x ? ' on' : ''}`; state.replaceChildren(h('i'), h('span', { textContent: x ? `${titleOf(x)} est connecté` : 'En attente de ton appareil…' })); }; look(); g.timer = setInterval(look, 700);
+  }
+}
+$('guideNext').onclick = async () => {
+  const g = guide; if (g.step === 2) return $('guide').close();
+  $('guideNext').disabled = true;
+  try {
+    if (g.step === 0) { cfg.settings = (await api('PUT', 'settings', { ext: guideOff(g.ext) })).settings; wakeExt(); }
+    else { cfg.buttons = g.deck === 'now' ? g.before : ideasFor(g.deck, cfg.settings.ext).map((x) => toButton(x, uid())); go([]); save(); }
+    g.step++; drawBoard(); drawPanel(); drawGuide();
+  } catch (e) { toast(e.message); } finally { $('guideNext').disabled = false; }
+};
+$('guideBack').onclick = () => { guide.step--; drawGuide(); };
+$('guideSkip').onclick = () => $('guide').close();
+$('guide').onclose = () => {
+  const g = guide; guide = null; clearInterval(g.timer); localStorage.setItem('extensions-vues', '1'); if (!g.first && g.step === 2 && g.deck !== 'now') toast('Nouveau deck en place', () => { cfg.buttons = g.before; go([]); save(); });
+  // Il reste des applis à relier : on montre où
+  if (g.step === 2 && [...g.ext].some((id) => LINK[id] && id !== 'sounds')) Promise.all([...g.ext].map((id) => read[id]?.())).then(() => { if ([...g.ext].some((id) => read[id] && !linkOf(id)?.configured) && !document.querySelector('dialog[open]')) openExt(); });
+};
+$('openGuide').onclick = () => openGuide();
 
 /* ---------- Connexion ---------- */
 async function open() {
@@ -724,11 +777,12 @@ async function open() {
   if (!ping.signedIn) return askLogin(ping, open);
   $('app').hidden = false; $('optUser').textContent = ping.user ?? '';
   try {
-    cfg = await api('GET', 'config'); drawBoard(); drawPanel(); loadLogos(); listen(); wakeExt(); setInterval(() => { if (cfg.settings.ext.discord) readDiscord(); if (cfg.settings.ext.obs) readObs(); if (cfg.settings.ext.spotify) readSpot(); if (cfg.settings.ext.twitch) readTwitch(); if (cfg.settings.ext.kick) readKick(); }, 15000); if (!Object.values(cfg.settings.ext).some(Boolean) && !localStorage.getItem('extensions-vues')) { localStorage.setItem('extensions-vues', '1'); openExt(); } readUpdate(); setTimeout(readUpdate, 9000); setInterval(readUpdate, 600000); $('remote').checked = cfg.settings.remote;
+    cfg = await api('GET', 'config'); drawBoard(); drawPanel(); loadLogos(); listen(); wakeExt(); setInterval(() => { if (cfg.settings.ext.discord) readDiscord(); if (cfg.settings.ext.obs) readObs(); if (cfg.settings.ext.spotify) readSpot(); if (cfg.settings.ext.twitch) readTwitch(); if (cfg.settings.ext.kick) readKick(); }, 15000); if (!Object.values(cfg.settings.ext).some(Boolean) && !localStorage.getItem('extensions-vues')) { openGuide(true); } readUpdate(); setTimeout(readUpdate, 9000); setInterval(readUpdate, 600000); $('remote').checked = cfg.settings.remote;
     const s = await api('GET', 'startup'); $('startupBox').hidden = !s.available; $('startup').checked = s.on;
     $('startup').onchange = async () => { try { await api('PUT', 'startup', { on: $('startup').checked }); } catch (e) { $('startup').checked = !$('startup').checked; toast(e.message); } };
   } catch (e) { status(e.message, true); }
 }
+$('newPass').onclick = () => { $('options').close(); $('app').hidden = true; askLogin({ account: true, local: true, forgot: true }, () => location.reload()); };
 $('logout').onclick = async () => {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; try { await api('PUT', 'config', { buttons: cfg.buttons }); } catch (e) { return status(e.message, true); } }
   await saving; await logout(); location.reload();

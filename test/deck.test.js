@@ -618,3 +618,19 @@ test('les fichiers sont compressés, et pas renvoyés quand l’appareil les a d
   const raw = await get({}), zip = await get({ 'accept-encoding': 'gzip, deflate' }); assert.equal(raw.h['content-encoding'], undefined); assert.equal(zip.h['content-encoding'], 'gzip'); assert.ok(zip.b.length < raw.b.length / 2); assert.deepEqual(zlib.gunzipSync(zip.b), raw.b);
   const again = await get({ 'if-none-match': raw.h.etag }); assert.equal(again.s, 304); assert.equal(again.b.length, 0);
 });
+
+test('mot de passe oublié : seulement sur le PC, garde les boutons, déconnecte tout le monde', async (t) => {
+  const { deck, call, pcCall, phoneHost, pairPhone, socket, dir } = await setup(t), before = JSON.stringify(deck.store.data.buttons), phone = await pairPhone(), ws = await socket(phone); await ws.next('layout'); const gone = new Promise((r) => ws.on('close', r)), body = { user: 'Beluga', password: 'nouveau-secret', device: 'Ce PC' };
+  assert.equal((await call('POST', '/api/forgot', { host: phoneHost, body })).status, 403); assert.equal((await call('POST', '/api/forgot', { origin: 'http://pirate.test', body })).status, 403); assert.equal((await call('POST', '/api/forgot', { body: { ...body, password: 'court' } })).status, 400); assert.equal((await pcCall('GET', '/api/admin/config')).status, 200);
+  const r = await call('POST', '/api/forgot', { body }); assert.equal(r.status, 200); assert.equal(await gone, 4001); assert.equal((await pcCall('GET', '/api/admin/config')).status, 401); assert.equal(JSON.stringify(deck.store.data.buttons), before); assert.ok(!fs.readFileSync(path.join(dir, 'compte.json'), 'utf8').includes('nouveau-secret'));
+  assert.equal((await call('POST', '/api/login', { host: phoneHost, body: { user: 'Beluga', password: 'motdepasse-test' } })).status, 403); assert.equal((await call('POST', '/api/login', { host: phoneHost, body: { user: 'beluga', password: 'nouveau-secret' } })).status, 200);
+});
+test('nom d’un appareil : gardé après une reconnexion, vide pour revenir au nom trouvé', async (t) => {
+  const { deck, pcCall, pairPhone, dir } = await setup(t), scr = { w: 390, h: 844, sw: 390, sh: 844, kind: 'iphone', grid: { x: 0, y: 0, w: 390, h: 600 } }, S = deck.store, phone = async () => { await pairPhone(); const d = S.data.devices.find((x) => !x.pc); S.setScreen(d.id, scr); return d.id; };
+  let id = await phone(); assert.equal((await pcCall('PUT', '/api/admin/device', { body: { id, name: '  iPhone de Léa  ' } })).json().name, 'iPhone de Léa'); id = await phone(); const list = (await pcCall('GET', '/api/admin/devices')).json().devices; assert.equal(list.find((d) => d.id === id).nick, 'iPhone de Léa'); assert.equal(new Store(dir).nickOf(S.data.devices.find((d) => d.id === id)), 'iPhone de Léa');
+  await pcCall('PUT', '/api/admin/device', { body: { id, name: '' } }); assert.equal(S.nickOf(S.data.devices.find((d) => d.id === id)), ''); assert.equal((await pcCall('PUT', '/api/admin/device', { body: { id: 'x', name: 'y' } })).status, 400);
+});
+test('decks du guide : aucun nom inconnu, et rien qui demande une extension absente', async () => {
+  const { DECKS, ideasFor, toButton } = await import('../public/guide.js'), { IDEAS } = await import('../public/ideas.js'), { isOff, EXTENSIONS } = await import('../public/ext.js'), refs = new Set(IDEAS.flatMap(([, l]) => l.map((x) => x.ref))), full = Object.fromEntries(Object.keys(EXTENSIONS).map((k) => [k, true]));
+  for (const [k, [, , l]] of Object.entries(DECKS)) { for (const r of l.flatMap((x) => x.split('|'))) assert.ok(refs.has(r), r); for (const ext of [{}, full, { spotify: true }]) { const b = ideasFor(k, ext).map((x, i) => toButton(x, `bouton${i}`)); assert.ok(b.length >= 5, k); assert.ok(b.every((x) => !isOff(x.action, ext))); cleanButtons(b); } }
+});

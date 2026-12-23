@@ -28,7 +28,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.webmanifest': 'application/manifest+json' };
 const PAGES = { '/': 'deck.html', '/editeur': 'editor.html' };
-const EDITOR_FILES = new Set(['/editor.html', '/editor.js', '/editor.css', '/ideas.js']);
+const EDITOR_FILES = new Set(['/editor.html', '/editor.js', '/editor.css', '/ideas.js', '/guide.js']);
 const COOKIE = 'deck';
 
 const oops = (status, message) => Object.assign(new Error(message), { status });
@@ -165,7 +165,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
   // Écrans des téléphones et tablettes, montrés dans l'éditeur du PC
   function tellScreens(changed, only) {
     const on = new Set([...wss.clients].filter((w) => w.readyState === 1).map((w) => w.deviceId));
-    const list = store.data.devices.filter((d) => d.screen).map((d) => ({ id: d.id, name: d.name, seen: d.seen, online: on.has(d.id), ...d.screen, other: d.other ?? null }));
+    const list = store.data.devices.filter((d) => d.screen).map((d) => ({ id: d.id, name: d.name, nick: store.nickOf(d), seen: d.seen, online: on.has(d.id), ...d.screen, other: d.other ?? null }));
     for (const w of only ? [only] : wss.clients) if (w.local) send(w, { t: 'screens', list, changed });
   }
 
@@ -340,13 +340,14 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       return { text: await perform(a, ctx) };
     },
     'GET logos': async () => { await findLogos(); return { logos: store.data.logos }; },
-    'GET devices': async (req) => ({ me: store.deviceFor(cookie(req)).id, urls: await urls(), devices: store.data.devices.map(({ id, name, added, pc, screen }) => ({ id, name, added, pc: pc ?? name === 'Ce PC', screen, online: online().has(id) })) }),
+    'GET devices': async (req) => ({ me: store.deviceFor(cookie(req)).id, urls: await urls(), devices: store.data.devices.map(({ id, name, added, pc, screen }) => ({ id, name, nick: store.nickOf({ name, screen }), added, pc: pc ?? name === 'Ce PC', screen, online: online().has(id) })) }),
     'GET qr': async (req, url) => {
       const u = await urls();
       const base = url.searchParams.get('via') === 'ip' ? u.ips[0] : u.stable;
       if (!base) throw oops(404, 'Aucun réseau trouvé');
       return { svg: await QRCode.toString(base + '/', { type: 'svg', margin: 1, color: { dark: '#000000ff', light: '#ffffffff' } }) };
     },
+    'PUT device': async (req) => { const d = await json(req); let name; try { name = store.rename(d.id, d.name); } catch (e) { throw oops(400, e.message); } tellScreens(); return { name }; },
     'DELETE device': async (req, url) => {
       dropDevice(url.searchParams.get('id'));
       return {};
@@ -440,6 +441,13 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       const d = await json(req);
       try { await store.createAccount(d.user, d.password); } catch (e) { throw oops(e.code === 'EEXIST' ? 409 : 400, e.code === 'EEXIST' ? 'Un compte existe déjà' : e.message); }
       return session(req, res, d.device, d.stay !== false);
+    }
+    // Mot de passe oublié : seulement sur le PC, là où sont déjà les fichiers. Tous les appareils doivent se reconnecter.
+    if (p === '/api/forgot' && req.method === 'POST') {
+      if (!isLocal(req)) throw oops(403, 'Le mot de passe se change sur le PC');
+      if (!store.account) throw oops(409, "Crée d'abord ton compte sur le PC");
+      const d = await json(req); try { await store.createAccount(d.user, d.password, true); } catch (e) { throw oops(400, e.message); }
+      tries.clear(); wss.clients.forEach((w) => w.close(4001)); return session(req, res, d.device, d.stay !== false);
     }
     if (p === '/api/login' && req.method === 'POST') {
       const ip = req.socket.remoteAddress; guard(ip);

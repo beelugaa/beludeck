@@ -52,6 +52,12 @@
   <ul id="devices"></ul>
   <button type="button" class="main" id="closePair">Fermer</button>
 </dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="exthead"><h2 id="guideTitle"></h2><span id="guideStep"></span></div>
+  <p id="guideText" class="hint"></p>
+  <div id="guideBody"></div>
+  <div class="row"><button type="button" class="plain" id="guideBack">Retour</button><button type="button" class="plain" id="guideSkip">Passer</button><button type="button" class="main" id="guideNext"></button></div>
+</dialog>
 <dialog id="ideas" aria-labelledby="ideasTitle">
   <div class="exthead"><h2 id="ideasTitle">Bibliothèque de boutons</h2><button type="button" class="plain" id="closeIdeas">Fermer</button></div>
   <div class="extfind"><input id="ideaSearch" type="search" placeholder="Chercher un bouton" aria-label="Chercher un bouton"></div>
@@ -170,8 +176,9 @@
   </div>
   <h3>Application</h3>
   <div class="set">
+    <div><span><b>Guide de démarrage</b><small>Tes applis, un deck prêt et ton téléphone.</small></span><button type="button" class="plain" id="openGuide">Ouvrir</button></div>
     <div><span><b>Version</b><small id="verText"></small></span><button type="button" class="plain" id="verCheck">Chercher une mise à jour</button></div>
-    <div><span><b>Compte</b><small id="optUser"></small></span><button id="logout" class="plain danger" type="button">Se déconnecter</button></div>
+    <div><span><b>Compte</b><small id="optUser"></small></span><button type="button" class="plain" id="newPass">Mot de passe</button><button id="logout" class="plain danger" type="button">Se déconnecter</button></div>
   </div>
 </dialog>
 <dialog id="songs" aria-labelledby="songsTitle">

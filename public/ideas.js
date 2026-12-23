@@ -100,4 +100,5 @@ export const IDEAS = [
     ['Redémarrer', 'refresh-cw', 'moutarde', { type: 'power', cmd: 'restart' }], ['Éteindre', 'power', 'corail', { type: 'power', cmd: 'shutdown' }],
   ]],
 ];
-for (const g of IDEAS) { g[0] = tr(g[0]); for (const x of g[1]) x[0] = trName(x[0]); }
+// « ref » : le nom français, qui ne change pas avec la langue (utilisé par guide.js)
+for (const g of IDEAS) { for (const x of g[1]) x.ref = `${g[0]}/${x[0]}`; g[0] = tr(g[0]); for (const x of g[1]) x[0] = trName(x[0]); }

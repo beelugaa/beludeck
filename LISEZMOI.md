@@ -43,7 +43,7 @@ Les boutons pilotent Spotify seul, jamais Netflix ou YouTube. Il faut avoir lanc
 
 - **Le téléphone ne trouve pas le PC** : dans « Connecter un appareil », passe à l'adresse IP. Même Wi-Fi pour les deux, et réseau « Privé » dans Windows.
 - **Un bouton ne fait rien pendant un jeu** : si le jeu tourne en administrateur, Windows bloque les touches envoyées par le deck.
-- **Mot de passe oublié** : quitte le deck, supprime `compte.json` dans le dossier de tes données (voir « Fichiers »), relance et recrée un compte. Tes boutons sont gardés.
+- **Mot de passe oublié** : sur le PC, clique sur « Mot de passe oublié ? » sous la connexion, ou va dans Paramètres, Compte, Mot de passe. Tes boutons sont gardés ; ton téléphone devra se reconnecter.
 - **L'écran s'éteint** : iPhone, Réglages, Luminosité et affichage, Verrouillage automatique, Jamais.
 
 ## Sécurité
