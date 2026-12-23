@@ -13,7 +13,7 @@ import { WindowsBridge } from './lib/windows.js';
 import { perform, lights, parseState, publicButtons, watchedProcesses, autoFolder, cpuLoad, showsGpu } from './lib/actions.js';
 import { appOf, APPS } from './public/ext.js';
 import { Updater } from './lib/update.js';
-import { SpotifyLink } from './lib/spotify.js';
+import { SpotifyLink, LIKES } from './lib/spotify.js';
 import { TwitchLink } from './lib/twitch.js';
 import { KickLink } from './lib/kick.js';
 import { Lyrics } from './lib/lyrics.js';
@@ -216,8 +216,10 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
     hush: () => { needs('sounds'); return player?.stop(); },
     twitch: async (m, ws) => { const text = await perform(cleanAction({ type: 'twitch', cmd: m.cmd, title: m.title, game: m.game, text: m.text }), ctx); send(ws, { t: 'done', ok: true, id: 'twitch', ...(text && { text }) }); },
     like: async (m, ws) => { needs('spotify'); send(ws, { t: 'done', ok: true, text: await spotify.like() }); },
-    library: async (m, ws) => { needs('spotify'); const what = m.what === 'queue' ? 'queue' : 'playlists'; try { send(ws, { t: 'library', what, list: await spotify[what]() }); } catch (e) { send(ws, { t: 'library', what, error: e.message }); } },
-    playlist: async (m, ws) => { needs('spotify'); const uri = String(m.uri); if (m.how === 'mix') { if (!/^spotify:playlist:\w+$/.test(uri)) throw new Error('Playlist inconnue'); await win.run('open', [uri, ''], 20000); return send(ws, { t: 'done', ok: true, text: 'Playlist ouverte sur le PC. Clique sur « Mixer » dans Spotify.' }); } if (!(await spotify.play(uri, { ...(typeof m.shuffle === 'boolean' && { shuffle: m.shuffle }), ...(m.at && { at: String(m.at) }) }))) await win.run('open', [uri, ''], 20000); send(ws, { t: 'done', ok: true, text: 'Playlist lancée' }); },
+    library: async (m, ws) => { needs('spotify'); const what = ['queue', 'artists'].includes(m.what) ? m.what : 'playlists'; try { const [list, likes] = await Promise.all([spotify[what](), what === 'playlists' ? spotify.saved() : null]); send(ws, { t: 'library', what, list, ...(likes && { likes }) }); } catch (e) { send(ws, { t: 'library', what, error: e.message, ...(e.status === 'scope' && { scope: true }) }); } },
+    // Accord en plus demandé par Spotify : la page s'ouvre sur le PC, c'est là qu'on accepte
+    spotifyok: async (m, ws) => { needs('spotify'); if (!spotify.linked) throw new Error('Relie ton compte Spotify sur le PC, dans Extensions'); await win.run('open', [spotify.begin(spotify.keys.id, spotifyBack()), ''], 20000); send(ws, { t: 'done', ok: true, text: 'Accepte la demande sur ton PC, dans le navigateur' }); },
+    playlist: async (m, ws) => { needs('spotify'); const uri = String(m.uri); if (m.how === 'mix') { if (!/^spotify:playlist:\w+$/.test(uri)) throw new Error('Playlist inconnue'); await win.run('open', [uri, ''], 20000); return send(ws, { t: 'done', ok: true, text: 'Playlist ouverte sur le PC. Clique sur « Mixer » dans Spotify.' }); } if (!(await spotify.play(uri, { ...(typeof m.shuffle === 'boolean' && { shuffle: m.shuffle }), ...(m.at && { at: String(m.at) }) }))) await win.run('open', [uri === LIKES ? 'spotify:collection:tracks' : uri, ''], 20000); send(ws, { t: 'done', ok: true, text: uri.startsWith('spotify:playlist:') ? 'Playlist lancée' : 'Lecture lancée' }); },
     tracks: async (m, ws) => { needs('spotify'); const uri = String(m.uri), offset = Math.round(num(m.offset ?? 0, 0, 20000)); try { send(ws, { t: 'tracks', uri, offset, ...(await spotify.tracks(uri, offset)) }); } catch (e) { send(ws, { t: 'tracks', uri, offset, error: e.message }); } },
     track: async (m) => { needs('spotify'); await spotify.jump(String(m.uri)); },
     love: async (m, ws) => { needs('spotify'); const uri = String(m.uri), on = !!m.on; await spotify.love(uri, on); send(ws, { t: 'loved', uri, on }); },

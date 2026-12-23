@@ -703,3 +703,28 @@ test('paroles : un remix ne prend pas les temps de l’original', async () => {
 test('horloge du PC donnée à la tablette', async (t) => {
   const { socket, pairPhone } = await setup(t), a = await socket(await pairPhone()); a.send('{"t":"clock","a":5}'); const k = await a.next('clock'); assert.equal(k.a, 5); assert.ok(Math.abs(k.b - Date.now()) < 1000); a.close();
 });
+test('titres likés et abonnements : listes, titres d\'un artiste sans doublon, lecture, accord de Spotify', async (t) => {
+  const { SpotifyLink, LIKES } = await import('../lib/spotify.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); const calls = [], S = new SpotifyLink({ file: path.join(dir, 's.json'), folders: () => null }), tk = (id, name, who = 'A1') => ({ uri: `spotify:track:${id}`, name, artists: [{ id: who, name: who }], duration_ms: 1000 });
+  S.keys = { id: 'x', access: 'a', refresh: 'r', expires: 9e15, user: 'moi' }; let batch = true, ctx = true;
+  S.ask = async (m, p, d) => {
+    calls.push([m, p, d]); if (p === '/me/tracks?limit=1') return { total: 60 };
+    if (p.startsWith('/me/tracks')) return { total: 60, next: p.endsWith('=0') ? 'x' : null, items: p.endsWith('=0') ? [{ track: tk('l1', 'Un') }, { track: tk('l2', 'Deux') }] : [{ track: tk('l3', 'Trois') }] };
+    if (p.startsWith('/me/following')) return { artists: p.includes('after') ? { items: [{ uri: 'spotify:artist:A1', name: 'Élan' }], next: null } : { items: [{ uri: 'spotify:artist:B2', name: 'Zed' }, { uri: 'mal' }], next: 'x', cursors: { after: 'B2' } } };
+    if (p.startsWith('/search')) return { tracks: { items: [tk('p1', 'Tube'), tk('z', 'Autre', 'B2')] } }; if (p.startsWith('/artists/')) return { items: [{ id: 'al1', name: 'Album', images: [] }, { id: 'al2', name: 'Single', images: [] }], next: null };
+    if (p.startsWith('/albums?')) { if (!batch) throw Object.assign(new Error('non'), { status: 403 }); return { albums: [{ name: 'Album', tracks: { items: [tk('p1b', 'TUBE'), tk('n1', 'Neuf')] } }, { name: 'Single', tracks: { items: [tk('n1b', 'Neuf'), tk('n2', 'Dix')] } }] }; }
+    if (p.startsWith('/albums/')) return { items: [tk(p.includes('al1') ? 'n1' : 'n2', p.includes('al1') ? 'Neuf' : 'Dix')] }; if (p.includes('/contains')) return decodeURIComponent(p.split('=')[1]).split(',').map((u) => u.endsWith('n1')); if (p.startsWith('/me/player/play') && d.context_uri?.includes('collection') && !ctx) throw Object.assign(new Error('non'), { status: 400 }); return null;
+  };
+  await assert.rejects(S.artists(), { status: 'scope' }); assert.equal(S.state.follows, false); S.keys.scope = 'user-library-read user-follow-read'; assert.deepEqual((await S.artists()).map((a) => a.title), ['Élan', 'Zed']);
+  assert.equal((await S.saved()).n, 60); let r = await S.tracks(LIKES); assert.deepEqual([r.list.map((x) => [x.title, x.liked]), r.next], [[['Un', true], ['Deux', true]], 50]); await S.tracks(LIKES, 50);
+  r = await S.tracks('spotify:artist:A1'); assert.deepEqual(r.list.map((x) => [x.title, x.head, x.liked]), [['Tube', 'Populaires', false], ['Neuf', 'Albums et singles', true], ['Dix', undefined, false]]); assert.equal(r.next, null);
+  batch = false; S.pages.clear(); r = await S.tracks('spotify:artist:A1'); assert.deepEqual(r.list.map((x) => x.title), ['Tube', 'Neuf', 'Dix'], 'album par album si le lot est refusé');
+  const last = async (...a) => { await S.play(...a); return calls.at(-1)[2]; };
+  assert.deepEqual(await last('spotify:artist:A1', { shuffle: false }), { context_uri: 'spotify:artist:A1' }); assert.deepEqual(await last('spotify:artist:A1', { at: 'spotify:track:n1' }), { uris: ['spotify:track:n1', 'spotify:track:n2'] });
+  assert.deepEqual(await last(LIKES, { at: 'spotify:track:l2' }), { context_uri: 'spotify:user:moi:collection', offset: { uri: 'spotify:track:l2' } }); await S.tracks(LIKES); await S.tracks(LIKES, 50); ctx = false; assert.deepEqual(await last(LIKES, { at: 'spotify:track:l2' }), { uris: ['spotify:track:l2', 'spotify:track:l3'] }, 'si Spotify refuse la collection');
+  await assert.rejects(S.play('calc.exe'), /inconnue/); const url = new URL(S.begin('a'.repeat(32), 'http://x')); assert.match(url.searchParams.get('scope'), /user-follow-read/);
+  S.fetcher = async () => ({ ok: false, status: 400, json: async () => ({ error: 'x' }) }); await assert.rejects(S.finish(new URLSearchParams({ code: 'c', state: url.searchParams.get('state') }))); assert.equal(S.keys.user, 'moi', 'un refus ne coupe pas le lien existant');
+});
+test('paroles : le rythme mesuré complète les lignes sans temps', async () => {
+  const { fillIn } = await import('../public/karaoke.js'), L = Array.from({ length: 6 }, (_, i) => ({ t: i * 4, text: 'la la la la', ...(i !== 2 && { words: [0, 1, 2, 3].map((k) => ({ t: i * 4 + k * .5, text: 'la' })) }) })); fillIn(L, 30); assert.deepEqual(L[2].words.map((w) => +w.t.toFixed(2)), [8, 8.5, 9, 9.5]);
+  const none = [{ t: 0, text: 'a b' }, { t: 3, text: 'c d' }]; fillIn(none, 9); assert.equal(none[0].words, undefined, 'rien d’inventé sans mesure');
+});

@@ -664,10 +664,11 @@ function again(id) {
   const d = $(l[1]); if (!d.open) { if (linking === id) linking = null; } else if (!x.configured) linking = id; else if (linking === id) { linking = null; d.close(); toast(`${EXTENSIONS[id]} relié${x.account ? ` à ${x.account.name}` : ''}`); }
   d.querySelector('p > .plain[id^=close]').textContent = x.configured ? 'Fermer' : 'Plus tard';
 }
-async function readSpot() { try { spot = await api('GET', 'spotify'); } catch { return; } $('sBack').textContent = spot.redirect; $('sForm').hidden = spot.linked; $('sOn').hidden = !spot.linked; $('sState').textContent = `Relié${spot.name ? ` à ${spot.name}` : ''}. ${spot.error || 'Tu retrouves le cœur et tes playlists dans le lecteur du téléphone.'} Spotify demande de le refaire tous les 6 mois.`; if (spot.linked) $('sWait').hidden = true; else if (spot.error) $('sError').textContent = spot.error; again('spotify'); }
+async function readSpot() { try { spot = await api('GET', 'spotify'); } catch { return; } $('sBack').textContent = spot.redirect; $('sForm').hidden = spot.linked; $('sOn').hidden = !spot.linked; $('sFollow').hidden = !!spot.follow; $('sState').textContent = `Relié${spot.name ? ` à ${spot.name}` : ''}. ${spot.error || 'Tu retrouves le cœur et tes playlists dans le lecteur du téléphone.'} Spotify demande de le refaire tous les 6 mois.`; if (spot.linked) $('sWait').hidden = true; else if (spot.error) $('sError').textContent = spot.error; again('spotify'); }
 let spotTimer; function openSpot() { $('sError').textContent = ''; $('sWait').hidden = true; if (spot?.id) $('sId').value = spot.id; $('spot').showModal(); readSpot(); spotTimer = setInterval(readSpot, 2000); }
 $('closeSpot').onclick = () => $('spot').close(); $('spot').onclose = () => { clearInterval(spotTimer); drawPanel(); };
 $('sForm').onsubmit = async (e) => { e.preventDefault(); $('sError').textContent = ''; try { const { url } = await api('POST', 'spotify', { id: $('sId').value }); window.open(url, '_blank', 'noopener'); $('sWait').hidden = false; } catch (x) { $('sError').textContent = x.message; } };
+$('sFollow').onclick = async () => { try { const { url } = await api('POST', 'spotify', { id: spot.id }); window.open(url, '_blank', 'noopener'); } catch (x) { toast(x.message); } };
 $('sUnlink').onclick = async () => { await api('DELETE', 'spotify'); readSpot(); };
 
 /* ---------- Twitch ---------- */

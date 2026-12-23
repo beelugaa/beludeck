@@ -5,7 +5,8 @@
 - **De nouvelles icônes :** plus grosses et remplies de couleur, sur tous les boutons et dans toute l'appli.
 - **N'importe quelle icône :** plus de 1 500 icônes, tous les émojis, les logos de tes applis ou ta propre image. Les dossiers aussi peuvent avoir la leur.
 - **Barres de musique et de volume :** cache-les, ou pose-les parmi tes boutons, où tu veux, en longue, courte ou carrée avec la pochette.
-- **Paroles mieux calées :** elles suivent mieux la musique, mot par mot quand c'est possible.
+- **Paroles mieux calées :** elles suivent mieux la musique, mot par mot quand c'est possible, avec une lueur sur le mot chanté.
+- **Titres likés et abonnements :** retrouve tes likes et les artistes que tu suis, avec leurs titres. Lance tout, mélange, ou choisis un titre.
 
 ## What's new
 
@@ -14,7 +15,8 @@
 - **New icons:** bigger and filled with color, on every button and across the app.
 - **Any icon you like:** over 1,500 icons, every emoji, your apps' logos or your own image. Folders can have their own too.
 - **Music and volume bars:** hide them, or place them anywhere among your buttons, long, short or square with the album art.
-- **Lyrics better in sync:** they follow the music more closely, word by word when possible.
+- **Lyrics better in sync:** they follow the music more closely, word by word when possible, with a glow on the word being sung.
+- **Liked Songs and artists you follow:** browse your likes and the artists you follow with their songs. Play everything, shuffle, or pick one.
 
 ## Installer / Install
 

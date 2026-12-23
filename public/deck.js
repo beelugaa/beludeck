@@ -2,7 +2,7 @@ import { keycap, setLight, glyph, tick, clockText, dress, segments, LOOKS, SIZES
 import { layout, settle, keepPlaces, resize, setCells, ruler, stepOf, barOf, barSizes, isPage, keys, pages, turnTo, withBack } from './layout.js';
 import { cover, fillNow, progress, position as positionOf, isWide, fond } from './parts.js';
 import { EN } from './i18n.js';
-import { timing, joined } from './karaoke.js';
+import { timing, joined, fillIn } from './karaoke.js';
 import { askLogin, logout, forgetIfAsked, standalone } from './login.js';
 import { makeHub } from './hub.js';
 import { identify } from './phone.js';
@@ -215,7 +215,7 @@ async function connect() {
     const m = JSON.parse(e.data);
     if (m.t === 'layout') { if (version !== null && version !== m.version) return location.reload(); version = m.version; offerInstall(); buttons = m.buttons; look = m.look; fond(document.querySelector('.fond'), look, document.documentElement); drawLooks(); hub.setExt(m.ext); setCat(m.ext?.cat); remoteOn = m.remote; $('openPad').hidden = !remoteOn; if (!remoteOn && $('pad').open) $('pad').close(); draw(); }
     if (m.t === 'clock') { const now = Date.now(), trip = now - m.a; if (trip < 2000 && (trip <= skew.trip || now - skew.at > 120000)) skew = { by: m.b - (m.a + now) / 2, trip, at: now }; return; }
-    if (m.t === 'state') { st = m; seenAt = Number.isFinite(m.at) && skew.trip < 1e9 ? Math.min(Date.now(), Math.max(Date.now() - 1500, m.at - skew.by)) : Date.now(); paint(); follow(); hub.song(songKey()); hub.video(m.video); }
+    if (m.t === 'state') { st = m; seenAt = Number.isFinite(m.at) && skew.trip < 1e9 ? Math.min(Date.now(), Math.max(Date.now() - 1500, m.at - skew.by)) : Date.now(); paint(); follow(); hub.song(songKey()); hub.video(m.video); hub.spotify(m.spotify); }
     if (['voice', 'obs', 'sounds', 'twitch', 'chat', 'library', 'loved', 'tracks', 'videovol', 'kick'].includes(m.t)) hub.got(m);
     if (m.t === 'windows' && guest) { Object.assign(guest, m); draw(); }
     if (m.t === 'langue') return location.reload();
@@ -272,6 +272,7 @@ function gotLyrics(m) {
   if (m.error) return note(m.error, true);
   if (m.instrumental) return note('Morceau instrumental, pas de paroles.');
   if (m.none || !song.lines.length) return note("Aucun service n'a les paroles de ce titre. Tu peux les coller sur le PC, dans Paramètres.", true);
+  if (song.synced) fillIn(song.lines, st.media.dur);
   roll.className = `roll${song.synced ? ' synced' : ''}`;
   roll.replaceChildren(...song.lines.map((l, i) => {
     const x = document.createElement(song.synced ? 'button' : 'p'); if (!song.synced) x.textContent = l.text || '\u00a0';
@@ -306,8 +307,13 @@ function sing(ms) {
   const p = position(), l = song.lines[line], kids = roll.children[line].children;
   if (!l.text) { const w = l.words_[0], r = (p - w.a) / (w.b - w.a) * 3; for (let k = 0; k < 3; k++) kids[k].style.setProperty('--p', Math.max(0, Math.min(1, r - k)).toFixed(3)); return; }
   // Sans le temps exact de chaque mot, toute la ligne s'allume : un remplissage inventé serait en avance ou en retard sur la voix
-  if (!l.words) { for (const n of kids) if (n.v !== 1) { n.v = 1; n.style.setProperty('--p', 1); } return; }
-  l.words_.forEach((w, k) => { const v = Math.max(0, Math.min(1, (p - w.a) / (w.b - w.a))); if (kids[k].v !== v) { kids[k].v = v; kids[k].style.setProperty('--p', v.toFixed(3)); kids[k].classList.toggle('now-w', v > 0 && v < 1); } });
+  if (!l.words) { roll.children[line].classList.add('whole'); for (const n of kids) if (n.v !== 1) { n.v = 1; n.style.setProperty('--p', 1); } return; }
+  l.words_.forEach((w, k) => {
+    const e = kids[k], v = Math.max(0, Math.min(1, (p - w.a) / (w.b - w.a))), now = v > 0 && v < 1; if (e.v !== v) { e.v = v; e.style.setProperty('--p', v.toFixed(3)); }
+    if (e.now !== now) { e.now = now; e.classList.toggle('now-w', now); e.classList.toggle('held', now && w.b - w.a > .9); }
+    // La lueur suit la voix : elle monte dès le début du mot et s'éteint juste après
+    const g = p <= w.a ? 0 : p < w.b ? Math.min(1, (p - w.a) / .12) : Math.max(0, 1 - (p - w.b) / .4), G = g * (w.b - w.a > .9 ? 1.6 : 1); if (e.g !== G) { if (!e.g !== !G) e.classList.toggle('glow-w', !!G); e.g = G; e.style.setProperty('--g', G.toFixed(2)); }
+  });
 }
 new ResizeObserver(() => followLyrics(true)).observe(roll);
 let mixTimer;

@@ -67,10 +67,11 @@ export function makeHub({ dialog, send, slider, toast }) {
   const askMusic = () => { lib[what] = null; send({ t: 'library', what }); };
   function drawMusic() {
     if (put('music', el('div', 'tabs'), el('div', 'songs'))) body.keyed = '';
-    body.children[0].replaceChildren(segments([['playlists', 'Playlists'], ['queue', "File d'attente"]], what, (v) => { what = v; askMusic(); draw(); }));
+    body.children[0].replaceChildren(segments([['playlists', 'Playlists'], ['artists', 'Abonnements'], ['queue', "File d'attente"]], what, (v) => { what = v; open = song = null; body.scrollTop = 0; askMusic(); draw(); }));
     const r = lib[what], box = body.children[1], key = JSON.stringify([what, r]); if (body.keyed === key) return; body.keyed = key;
-    if (!r) return box.replaceChildren(note('Chargement…')); if (r.error) return box.replaceChildren(note(r.error)); if (!r.list.length) return box.replaceChildren(note(what === 'queue' ? 'Rien ne suit pour le moment.' : 'Aucune playlist.'));
-    box.replaceChildren(...(what === 'queue' ? r.list.map(queued) : r.list.map(listed)));
+    if (!r) return box.replaceChildren(note('Chargement…')); if (r.scope) { const b = el('button', 'wide', 'Autoriser sur le PC'); b.onclick = () => { navigator.vibrate?.(12); send({ t: 'spotifyok' }); }; return box.replaceChildren(note(r.error), b); } if (r.error) return box.replaceChildren(note(r.error));
+    const list = what === 'playlists' && r.likes ? [{ ...r.likes, title: tr(r.likes.title) }, ...r.list] : r.list; if (!list.length) return box.replaceChildren(note({ queue: 'Rien ne suit pour le moment.', artists: "Tu n'es abonné à aucun artiste." }[what] ?? 'Aucune playlist.'));
+    box.replaceChildren(...(what === 'queue' ? list.map(queued) : list.map(listed)));
   }
   const rowOf = (t, sub, icon = 'music') => { const b = el('button', 'song'), p = el('span', 'pic'), w = el('span', 'words'); if (t.img) { const i = el('img'); i.src = t.img; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; p.append(i); } else p.append(glyph(icon)); w.append(el('b', '', t.title)); if (sub) w.append(el('small', '', sub)); b.append(p, w); return b; };
   // Une ligne qui s'ouvre et se referme : « more » est ce qu'elle cache
@@ -93,19 +94,20 @@ export function makeHub({ dialog, send, slider, toast }) {
   const askTracks = (uri, offset) => { const x = titles.get(uri) ?? { list: [], next: 0 }; if (x.wait) return; x.wait = true; delete x.error; titles.set(uri, x); send({ t: 'tracks', uri, offset }); };
   function fillTracks(box, from = 0) {
     const uri = box.dataset.uri, x = titles.get(uri), l = box.querySelector('.tracks'); if (!from) l.replaceChildren(); l.querySelector('.after')?.remove(); if (!x) return;
-    l.append(...x.list.slice(from).map((t, i) => songRow(t, from + i, uri))); let end = null;
-    if (x.error) end = el('p', 'after', x.error); else if (x.wait) end = el('p', 'after', 'Chargement des titres…'); else if (x.next !== null) { end = el('button', 'after', 'Voir la suite'); end.onclick = () => { askTracks(uri, x.next); fillTracks(box, x.list.length); }; more.observe(end); } else if (!x.list.length) end = el('p', 'after', 'Cette playlist est vide.'); if (end) l.append(end);
+    l.append(...x.list.slice(from).flatMap((t, i) => [...(t.head ? [el('h3', '', t.head)] : []), songRow(t, from + i, uri)])); let end = null;
+    if (x.error) end = el('p', 'after', x.error); else if (x.wait) end = el('p', 'after', 'Chargement des titres…'); else if (x.next !== null) { end = el('button', 'after', 'Voir la suite'); end.onclick = () => { askTracks(uri, x.next); fillTracks(box, x.list.length); }; more.observe(end); } else if (!x.list.length) end = el('p', 'after', uri.startsWith('spotify:playlist:') ? 'Cette playlist est vide.' : 'Aucun titre pour le moment.'); if (end) l.append(end);
   }
   // En arrivant en bas, la suite se charge toute seule
   const more = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting && e.target.closest('.plist')?.classList.contains('open')) { more.unobserve(e.target); e.target.click(); } }), { root: body, rootMargin: '200px' });
   function listed(t) {
     if (!t.items) {
-      const head = rowOf(t, t.n ? `${t.n} titre${t.n > 1 ? 's' : ''}` : ''), arrow = glyph('chevron-left'), acts = el('div', 'acts'); arrow.classList.add('arrow'); head.append(arrow);
+      const head = rowOf(t, t.n ? `${t.n} titre${t.n > 1 ? 's' : ''}` : '', t.uri === 'spotify:likes' ? 'heart' : t.uri.startsWith('spotify:artist:') ? 'user' : 'music'), arrow = glyph('chevron-left'), acts = el('div', 'acts'); arrow.classList.add('arrow'); head.append(arrow);
       acts.append(doing('play', 'Lire', () => send({ t: 'playlist', uri: t.uri, shuffle: false })), doing('shuffle', 'Aléatoire', () => send({ t: 'playlist', uri: t.uri, shuffle: true }))); if (t.own) acts.append(doing('audio-lines', 'Mixer', () => send({ t: 'playlist', uri: t.uri, how: 'mix' })));
       const box = folding('plist', head, [acts, el('div', 'tracks')], open === t.uri, (on, me) => {
         open = on ? t.uri : null; song = null; if (!on) return; body.querySelectorAll('.plist.open').forEach((x) => x !== me && x.set_(false));
         if (!titles.has(t.uri) || titles.get(t.uri).error) { titles.delete(t.uri); askTracks(t.uri, 0); } fillTracks(me); setTimeout(() => { if (me.isConnected && head.getBoundingClientRect().top < body.getBoundingClientRect().top) head.scrollIntoView({ block: 'start' }); }, 260);
       });
+      box.classList.toggle('likes', t.uri === 'spotify:likes'); box.classList.toggle('artist', t.uri.startsWith('spotify:artist:'));
       box.dataset.uri = t.uri; if (open === t.uri) fillTracks(box); return box;
     }
     const count = (l) => l.reduce((n, x) => n + (x.items ? count(x.items) : 1), 0), n = count(t.items), head = rowOf(t, `${n} playlist${n > 1 ? 's' : ''}`, 'folder'), arrow = glyph('chevron-left'); arrow.classList.add('arrow'); head.append(arrow);
@@ -180,6 +182,8 @@ export function makeHub({ dialog, send, slider, toast }) {
     },
     // Nouveau titre : la file avance, on la relit sans vider l'écran
     song(key) { if (key === playing) return; playing = key; if (dialog.open && tab === 'music' && what === 'queue') setTimeout(() => { if (dialog.open && tab === 'music' && what === 'queue') send({ t: 'library', what }); }, 1200); },
+    // L'accord vient d'être donné sur le PC : la liste arrive toute seule
+    spotify(s) { if (s?.follows && lib.artists?.scope) { lib.artists = null; if (dialog.open && tab === 'music' && what === 'artists') { askMusic(); draw(); } } },
     video(v) { vid = v ?? null; vidAt = Date.now(); if (tab === 'video') draw(); },
     setExt(e) { ext = e ?? {}; draw(); },
     got(m) { if (m.t === 'videovol') { vidVol = m.v; if (tab === 'video') draw(); return; } if (m.t === 'kick') { kk = m; kkAt = Date.now(); if (tab === 'kick') draw(); return; } if (m.t === 'sounds') { sounds = m; soundsAt = Date.now(); } if (m.t === 'twitch') { tw = m; twAt = Date.now(); } if (m.t === 'loved') { for (const l of [lib.queue?.list ?? [], ...[...titles.values()].map((x) => x.list)]) l.forEach((x) => { if (x.uri === m.uri) x.liked = m.on; }); body.querySelectorAll('.love').forEach((b) => b.dataset.uri === m.uri && showLove(b, m.on)); return; }
