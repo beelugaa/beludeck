@@ -648,3 +648,21 @@ test('decks du guide : aucun nom inconnu, et rien qui demande une extension abse
   const { DECKS, ideasFor, toButton } = await import('../public/guide.js'), { IDEAS } = await import('../public/ideas.js'), { isOff, EXTENSIONS } = await import('../public/ext.js'), refs = new Set(IDEAS.flatMap(([, l]) => l.map((x) => x.ref))), full = Object.fromEntries(Object.keys(EXTENSIONS).map((k) => [k, true]));
   for (const [k, [, , l]] of Object.entries(DECKS)) { for (const r of l.flatMap((x) => x.split('|'))) assert.ok(refs.has(r), r); for (const ext of [{}, full, { spotify: true }]) { const b = ideasFor(k, ext).map((x, i) => toButton(x, `bouton${i}`)); assert.ok(b.length >= 5, k); assert.ok(b.every((x) => !isOff(x.action, ext))); cleanButtons(b); } }
 });
+
+test('barres musique et volume parmi les boutons : tailles, places, et jamais plus large que l’écran', async () => {
+  const { layout, settle, barOf } = await import('../public/layout.js'), mk = (show, size) => ({ id: `barre${show}`, label: '', icon: { name: 'music' }, color: 'creme', size, action: { type: 'widget', show } }), n = (i) => ({ id: `bouton${i}`, label: 'x', icon: { name: 'star' }, color: 'creme', action: { type: 'lock' } });
+  const l = cleanButtons([mk('music', 'full'), n(1), n(2), mk('volume', 'big'), n(3)]); assert.deepEqual(l.map((b) => b.size), ['full', 'normal', 'normal', 'full', 'normal']); assert.equal(barOf(l[0]), 'music'); assert.equal(cleanButtons([mk('music', 'big')])[0].size, 'big');
+  for (const cols of [2, 3, 7]) { const p = layout(l, cols); assert.deepEqual(p.barremusic, [0, 0]); assert.equal(p.barrevolume[0], 0); assert.ok(p.bouton1[1] >= 2); const s = settle(l, cols, 'barremusic', [3, 2]); assert.equal(s.barremusic[0], 0); assert.equal(new Set(Object.values(s).map(String)).size, 5); }
+  assert.deepEqual([cleanLook({ music: 'off', volume: 'x' }).music, cleanLook({ music: 'off', volume: 'x' }).volume], ['off', 'top']);
+});
+test('icônes au choix : dossier, émoji, grande collection', async (t) => {
+  const f = (o) => cleanButtons([{ id: 'dossier1', label: 'D', color: 'creme', action: { type: 'folder' }, children: [], ...o }])[0];
+  assert.deepEqual(f({ face: 'icon', icon: { kind: 'emoji', name: '🏎️' } }).icon, { kind: 'emoji', name: '🏎️' }); assert.equal(f({ face: 'icon' }).face, 'icon'); assert.equal(f({ face: 'x' }).face, undefined);
+  for (const e of ['👨‍👩‍👧‍👦', '🇧🇪', '1️⃣', '❤️']) assert.equal(f({ icon: { kind: 'emoji', name: e } }).icon.kind, 'emoji', e); for (const e of ['<b>', 'a', '🚗🚗', '', '1', '"', 'x🚗']) assert.equal(f({ icon: { kind: 'emoji', name: e } }).icon.kind, 'set', e);
+  const { call, phoneHost, pairPhone } = await setup(t), cookie = await pairPhone(), get = (p, o = {}) => call('GET', p, { host: phoneHost, cookie, ...o }), r = await get('/icone/ph-car.svg'); assert.equal(r.status, 200); assert.match(r.text, /^<svg/); assert.equal((await get('/icone/ph-nope.svg')).status, 404); assert.equal((await get('/icone/constructor.svg')).status, 404); assert.equal((await call('GET', '/icone/ph-car.svg', { host: phoneHost })).status, 404); assert.equal((await get('/collection.json')).status, 403);
+});
+
+test('insérer puis enlever une barre remet les boutons exactement comme avant', async () => {
+  const { layout, insertRow, removeRow } = await import('../public/layout.js'), l = Array.from({ length: 7 }, (_, i) => ({ id: `b${i}`, size: i === 3 ? 'wide' : 'normal', pos: {} })), before = layout(l, 3), bar = { id: 'barre', size: 'full', pos: {}, action: { type: 'widget', show: 'music' } }; l.unshift(bar);
+  insertRow(l, 3, bar, 3); const mid = layout(l, 3); assert.equal(mid.barre[1] % 2, 0); for (const b of l.slice(1)) assert.equal(mid[b.id][1], before[b.id][1] + (before[b.id][1] >= mid.barre[1] ? 2 : 0)); removeRow(l, bar); l.shift(); assert.deepEqual(layout(l, 3), before);
+});

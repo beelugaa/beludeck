@@ -59,6 +59,13 @@
   <div id="guideBody"></div>
   <div class="row"><button type="button" class="plain" id="guideBack">Retour</button><button type="button" class="plain" id="guideSkip">Passer</button><button type="button" class="main" id="guideNext"></button></div>
 </dialog>
+<dialog id="picker" aria-labelledby="pickTitle">
+  <div class="exthead"><h2 id="pickTitle">Choisir une icône</h2><button type="button" class="plain" id="closePick">Fermer</button></div>
+  <div id="pickTabs"></div>
+  <input type="search" id="pickSearch" placeholder="Chercher : voiture, jeu, musique…" aria-label="Chercher une icône">
+  <div id="pickList"></div>
+  <input type="file" id="pickFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+</dialog>
 <dialog id="ideas" aria-labelledby="ideasTitle">
   <div class="exthead"><h2 id="ideasTitle">Bibliothèque de boutons</h2><button type="button" class="plain" id="closeIdeas">Fermer</button></div>
   <div class="extfind"><input id="ideaSearch" type="search" placeholder="Chercher un bouton" aria-label="Chercher un bouton"></div>

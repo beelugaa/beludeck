@@ -90,6 +90,9 @@ export const IDEAS = [
   ['Pages', [
     ['Page suivante', 'arrow-right', 'creme', { type: 'turn', to: 'next' }], ['Page précédente', 'arrow-left', 'creme', { type: 'turn', to: 'prev' }],
   ]],
+  ['Barres', [
+    ['Barre de musique', 'music', 'creme', { type: 'widget', show: 'music' }], ['Barre de volume', 'volume-2', 'creme', { type: 'widget', show: 'volume' }],
+  ]],
   ['Infos et temps', [
     ['Heure', 'clock', 'creme', { type: 'widget', show: 'clock' }], ['Processeur', 'cpu', 'ciel', { type: 'widget', show: 'cpu' }], ['Mémoire', 'memory-stick', 'lilas', { type: 'widget', show: 'ram' }],
     ['Carte graphique', 'gpu', 'menthe', { type: 'widget', show: 'gpu' }], ['Temp. GPU', 'thermometer', 'corail', { type: 'widget', show: 'gputemp' }], ['Mémoire vidéo', 'memory-stick', 'menthe', { type: 'widget', show: 'vram' }],

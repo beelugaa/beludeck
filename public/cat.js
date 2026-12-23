@@ -13,7 +13,7 @@ export function makeCat({ grid, allowed, playing }) {
   let on = null, at = .2, x = 0, y = 0, v = 0, air = null, unit = .5, box = 0, last = 0, frame = 0, turn = 0, idle = 0, still = 0, job = null, waits = [], resting = false;
 
   /* ---------- Le terrain ---------- */
-  const height = () => (grid.querySelector('.key:not(.small)') ?? grid.querySelector('.key'))?.getBoundingClientRect().height ?? 90;
+  const height = () => (grid.querySelector('.key:not(.small):not(.bar)') ?? grid.querySelector('.key'))?.getBoundingClientRect().height ?? 90;
   function measure() { const h = clamp(height() * .54, 42, 108); unit = h / 100; const b = Math.ceil(h * 2.6), d = Math.min(2.5, devicePixelRatio || 1); if (b !== box) { box = b; el.width = el.height = b * d; el.style.width = el.style.height = `${b}px`; c.setTransform(d, 0, 0, d, 0, 0); } }
   const find = (id) => (id ? grid.querySelector(`[data-id="${CSS.escape(id)}"]`) : null);
   const visible = (k) => { const r = k.getBoundingClientRect(), g = grid.getBoundingClientRect(); return r.width && r.top >= Math.max(0, g.top - 4) && r.bottom <= innerHeight + 4 && r.left >= -2 && r.right <= innerWidth + 2; };

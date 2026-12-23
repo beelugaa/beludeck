@@ -7,6 +7,7 @@ export function extOf(a) {
   if (a?.type === 'discord' || a?.type === 'webhook') return 'discord';
   if (a?.type === 'video') return 'youtube';
   if (['obs', 'twitch', 'medal', 'kick'].includes(a?.type)) return a.type;
+  if (a?.type === 'widget' && a.show === 'music') return 'spotify';
   if (a?.type === 'panel') return PANELS[a.show] ?? null;
   return null;
 }
@@ -32,4 +33,4 @@ export function appOf(b) {
   return APPS[extOf(a)] ?? (a.type === 'app' || a.type === 'appvolume' ? a.process ?? '' : '');
 }
 // L'icône de l'appli prend toute la place quand le bouton est cette appli ; sinon elle se met dans le coin.
-export const fullLogo = (b) => b.icon?.kind !== 'file' && ((b.action?.type === 'app') || (b.action?.type === 'panel' && ['twitch', 'obs', 'video', 'kick'].includes(b.action.show)) || (['medal', 'video'].includes(b.action?.type) && b.action.cmd === 'open'));
+export const fullLogo = (b) => b.icon?.kind === 'set' && ((b.action?.type === 'folder' && b.face === 'icon' && !!b.logo && b.logo !== '-') || (b.action?.type === 'app') || (b.action?.type === 'panel' && ['twitch', 'obs', 'video', 'kick'].includes(b.action.show)) || (['medal', 'video'].includes(b.action?.type) && b.action.cmd === 'open'));

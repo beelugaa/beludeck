@@ -26,9 +26,9 @@ import { VK, MODIFIERS } from './lib/keys.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.json': 'application/json',  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.webmanifest': 'application/manifest+json' };
 const PAGES = { '/': 'deck.html', '/editeur': 'editor.html' };
-const EDITOR_FILES = new Set(['/editor.html', '/editor.js', '/editor.css', '/ideas.js', '/guide.js']);
+const EDITOR_FILES = new Set(['/editor.html', '/editor.js', '/editor.css', '/ideas.js', '/guide.js', '/collection.json', '/emojis-fr.json', '/emojis-en.json']);
 const COOKIE = 'deck';
 
 const oops = (status, message) => Object.assign(new Error(message), { status });
@@ -423,7 +423,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
 
   const reply = (res, status, data, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }); res.end(JSON.stringify(data)); };
   // Les pages sont compressées une fois et gardées en mémoire. Un appareil qui les a déjà ne les retélécharge pas (304).
-  const kept = new Map(), TEXT = /\.(js|css|html|svg|webmanifest)$/;
+  const kept = new Map(), TEXT = /\.(js|css|html|svg|json|webmanifest)$/; let collection = null;
   async function file(req, res, full, cache = 'no-cache') {
     try {
       const s = await fs.promises.stat(full); if (!s.isFile()) throw oops(404, 'Introuvable'); const tag = `"${s.size.toString(36)}-${Math.round(s.mtimeMs).toString(36)}"`, small = TEXT.test(full), head = { 'Content-Type': TYPES[path.extname(full)] ?? 'application/octet-stream', 'Cache-Control': cache, ETag: tag, ...(small && { Vary: 'Accept-Encoding' }) };
@@ -496,6 +496,13 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       const pic = p === '/pochette' ? art : shot; if (!allowed(req) || !pic.buf) throw oops(404, 'Introuvable');
       res.writeHead(200, { 'Content-Type': TYPES[`.${imageType(pic.buf)}`], 'Cache-Control': 'private, max-age=3600' });
       return res.end(pic.buf);
+    }
+    // Une icône de la grande collection. Lue seulement quand un bouton s'en sert.
+    if (p.startsWith('/icone/')) {
+      const name = /^\/icone\/([a-z0-9-]{1,40})\.svg$/.exec(p)?.[1]; if (!allowed(req) || !name) throw oops(404, 'Introuvable');
+      collection ??= JSON.parse(await fs.promises.readFile(path.join(PUBLIC, 'collection.json'), 'utf8')); if (!Object.hasOwn(collection, name)) throw oops(404, 'Introuvable');
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, max-age=31536000, immutable' });
+      return res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${collection[name][1]}</svg>`);
     }
     if (p.startsWith('/icones/')) {
       const name = p.slice(8);

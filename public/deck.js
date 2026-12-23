@@ -1,5 +1,5 @@
 import { keycap, setLight, glyph, tick, clockText, dress, segments, LOOKS, SIZES } from './keycap.js';
-import { layout, settle, keepPlaces, resize, setCells, ruler, isPage, keys, pages, turnTo, withBack } from './layout.js';
+import { layout, settle, keepPlaces, resize, setCells, ruler, stepOf, barOf, barSizes, isPage, keys, pages, turnTo, withBack } from './layout.js';
 import { cover, fillNow, progress, position as positionOf, isWide, fond } from './parts.js';
 import { EN } from './i18n.js';
 import { timing, joined } from './karaoke.js';
@@ -90,11 +90,24 @@ function draw(motion) {
     setCells(grid, l, layout(l, cols)); if (motion) { grid.scrollTop = 0; grid.classList.remove('in', 'out'); void grid.offsetWidth; grid.classList.add(motion); } return;
   }
   const list = shown();
-  grid.replaceChildren(...list.map((b) => { const k = keycap(b); if (b.back) { k.onclick = () => { navigator.vibrate?.(12); editing &&= ''; goBack(); }; return k; } if (editing !== null) { k.classList.toggle('sel', editing === b.id); k.onclick = () => { editing = b.id; draw(); }; movable(k, b, list); } else wire(k, b); return k; }));
+  grid.replaceChildren(...list.map((b) => { const k = keycap(b); if (b.back) { k.onclick = () => { navigator.vibrate?.(12); editing &&= ''; goBack(); }; return k; } if (editing !== null) { k.classList.toggle('sel', editing === b.id); k.onclick = () => { editing = b.id; draw(); }; k.classList.toggle('still', !!b.bar); if (b.bar) wireBar(k, b, true); movable(k, b, list); } else if (b.bar) wireBar(k, b); else wire(k, b); return k; }));
   if (!list.some((b) => !b.back)) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = base().length && !folderOpen() ? 'Cette page est vide. Ajoute des boutons depuis le PC.' : trail.length ? 'Ce dossier est vide. Glisse des boutons dedans depuis le PC.' : "Le deck est vide. Ajoute des boutons depuis l'application, sur le PC."; grid.append(p); }
   fit(); if (editing !== null) drawArrange(list); cat?.follow();
   if (motion) { grid.scrollTop = 0; grid.classList.remove('in', 'out'); void grid.offsetWidth; grid.classList.add(motion); }
   paint();
+}
+// Barres posées parmi les boutons : mêmes gestes que celles du haut
+let bars = [];
+function wireBar(k, b, still = false) {
+  if (still) { bars.push(b.bar === 'music' ? { k, now: k.firstChild } : { k, vol: slider(k.querySelector('.slider'), () => {}) }); return; }
+  if (b.off) { k.onclick = () => press(b); return; }
+  if (b.bar === 'music') { k.onclick = () => now.onclick(); k.onkeydown = (e) => { if (e.key === 'Enter') now.onclick(); }; bars.push({ k, now: k.firstChild }); return; }
+  k.querySelector('.round').onclick = () => { navigator.vibrate?.(12); send({ t: 'mute' }); };
+  bars.push({ k, vol: slider(k.querySelector('.slider'), (v) => { send({ t: 'volume', v: +v.toFixed(3) }); }) });
+}
+function paintBars() {
+  bars = bars.filter((x) => x.k.isConnected);
+  for (const x of bars) if (x.now) { fillNow(x.now, st.media); progress(x.now, st.media, seenAt); } else { if (st.volume >= 0) x.vol.set(st.volume); x.k.querySelector('.slider').classList.toggle('off', !!st.muted); const m = x.k.querySelector('.round'); m.classList.toggle('on', !!st.muted); icon(m, st.muted ? 'volume-x' : 'volume-2'); }
 }
 const goBack = () => { if (guest) return leaveGuest(); if (folderOpen()) { trail.pop(); opened = null; draw('out'); } };
 
@@ -146,7 +159,7 @@ function paint() {
   grid.querySelectorAll('.key').forEach((k) => setLight(k, st.lights[k.dataset.id], tag));
   const glow = document.querySelector('.glow'); cover(glow, tag); glow.classList.toggle('on', look.glow && !!tag && !!m?.playing);
   $('voice').hidden = !st.discord?.channel; $('voice').textContent = st.discord?.channel ? `En vocal, ${st.discord.channel}` : '';
-  now.hidden = (!m && !deck.classList.contains('across')) || !prefs.music; fillNow(now, m); $('vol').hidden = !prefs.volume || !(st.volume >= 0);
+  now.hidden = (!m && !deck.classList.contains('across')) || !prefs.music || look.music === 'off'; fillNow(now, m); paintBars(); $('vol').hidden = !prefs.volume || look.volume === 'off' || !(st.volume >= 0);
   const side = `${now.hidden}${$('vol').hidden}`; $('side').hidden = now.hidden && $('vol').hidden; if (side !== paint.side) { paint.side = side; report(); }
   if (st.volume >= 0) volume.set(st.volume);
   $('volume').classList.toggle('off', !!st.muted); $('mute').classList.toggle('on', !!st.muted); icon($('mute'), st.muted ? 'volume-x' : 'volume-2');
@@ -161,11 +174,11 @@ function paint() {
 function move() {
   const m = st.media; if (!m) return;
   const p = position(), r = m.dur ? p / m.dur : 0;
-  progress(now, m, seenAt);
+  progress(now, m, seenAt); for (const x of bars) if (x.now) progress(x.now, m, seenAt);
   if (player.open) { wantLyrics(); seek.set(r); const [a, b] = player.querySelectorAll('.times span'); a.textContent = clockText(seek.held ? seek.value * m.dur : p); b.textContent = clockText(m.dur); }
 }
 icon($('likeBtn'), 'heart'); $('likeBtn').onclick = () => { navigator.vibrate?.(12); send({ t: 'like' }); }; icon($('listBtn'), 'list-music'); $('listBtn').onclick = () => hub.open('music');
-setInterval(() => { tick(grid); move(); if (!st.media) fillNow(now, null); }, 500);
+setInterval(() => { tick(grid); move(); if (!st.media) { fillNow(now, null); for (const x of bars) if (x.now) fillNow(x.now, null); } }, 500);
 addEventListener('resize', () => fit());
 
 let toastTimer;
@@ -314,8 +327,8 @@ $('doneEdit').onclick = () => { editing = null; document.body.classList.remove('
 function drawArrange(list) {
   const box = $('arrange'), i = list.findIndex((b) => b.id === editing), b = list[i];
   box.querySelector('p').textContent = b ? b.label || 'Bouton sans nom' : 'Glisse un bouton, ou touche-le pour changer sa taille';
-  const sizes = box.querySelector('.sizes'); sizes.replaceChildren(segments(SIZES, b?.size, (v) => { resize(list, b.id, v); draw(); send({ t: 'arrange', id: b.id, size: v }); })); if (!b) sizes.querySelectorAll('button').forEach((x) => { x.disabled = true; });
-  box.querySelectorAll('[data-go]').forEach((x) => { x.disabled = !b; x.onclick = () => { const [dx, dy] = x.dataset.go.split(',').map(Number), n = b.size === 'small' ? 1 : 2, p = layout(list, cols)[b.id]; putAt(list, b, [p[0] + dx * n, p[1] + dy * n]); }; });
+  const sizes = box.querySelector('.sizes'); sizes.replaceChildren(segments(barOf(b) ? barSizes(barOf(b)) : SIZES, b?.size, (v) => { resize(list, b.id, v); draw(); send({ t: 'arrange', id: b.id, size: v }); })); if (!b) sizes.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+  box.querySelectorAll('[data-go]').forEach((x) => { x.disabled = !b; x.onclick = () => { const [dx, dy] = x.dataset.go.split(',').map(Number), n = stepOf(b), p = layout(list, cols)[b.id]; putAt(list, b, [p[0] + dx * n, p[1] + dy * n]); }; });
 }
 function putAt(list, b, at) { keepPlaces(list, cols, settle(list, cols, b.id, at)); draw(); send({ t: 'arrange', id: b.id, cols, at: list.find((x) => x.id === b.id).pos[cols] }); }
 // Glisser un bouton du doigt, en mode modification

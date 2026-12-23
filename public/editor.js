@@ -2,7 +2,7 @@ import { ICONS } from './icons.js';
 import { keycap, iconNode, setLight, tick, dress, metrics, glyph, segments, LOOKS, SIZES } from './keycap.js';
 import { NOW, fillNow, progress, isWide, BETWEEN, HEAD, SPACE, fond } from './parts.js';
 import { EN, tr, trName } from './i18n.js';
-import { layout, settle, keepPlaces, resize, setCells, ruler, isPage, keys, pages, withBack } from './layout.js';
+import { layout, settle, keepPlaces, resize, setCells, ruler, insertRow, removeRow, stepOf, barOf, barSizes, isPage, keys, pages, withBack } from './layout.js';
 import { IDEAS } from './ideas.js';
 import { EXTENSIONS, APPS, PANELS, extOf, isOff, appOf, fullLogo, usedBy, without as deckWithout } from './ext.js';
 import { DECKS, ideasFor, toButton } from './guide.js';
@@ -86,7 +86,9 @@ const NOT_INSIDE = ['multi', 'timer', 'widget', 'folder', 'panel', 'turn'];
 const kinds = () => KINDS.filter((k) => !isOff(k[3](), cfg.settings.ext)).concat(cfg.settings.ext.spotify ? [] : [ANY]);
 const ANY = ['Musique et vidéo, tous lecteurs', 'play', 'creme', () => ({ type: 'media', target: 'any', cmd: 'playpause' }), 'Lecture'];
 const LONGABLE = ['hotkey', 'media', 'mic', 'app', 'dir', 'url', 'lock', 'discord', 'text', 'power', 'output', 'sound', 'webhook', 'multi', 'obs', 'twitch', 'preset', 'medal', 'video', 'kick'];
-const kindOf = (a) => (a.type === 'media' && a.target === 'any' ? ANY : KINDS.find((k) => k[3]().type === a.type))[0];
+const kindOf = (a) => { const bar = barOf({ action: a }); return bar ? (bar === 'music' ? 'Barre de musique' : 'Barre de volume') : kindName(a); };
+const sizesOf = (b) => (barOf(b) ? barSizes(barOf(b)) : SIZES);
+const kindName = (a) => (a.type === 'media' && a.target === 'any' ? ANY : KINDS.find((k) => k[3]().type === a.type))[0];
 const KEYNAMES = { ENTREE: 'Entrée', ECHAP: 'Échap', ESPACE: 'Espace', TAB: 'Tab', RETOUR: 'Retour arrière', SUPPR: 'Suppr', INSER: 'Inser', DEBUT: 'Début', FIN: 'Fin', PAGEHAUT: 'Page précédente', PAGEBAS: 'Page suivante', GAUCHE: 'Flèche gauche', HAUT: 'Flèche haut', DROITE: 'Flèche droite', BAS: 'Flèche bas', IMPR: 'Impr écran', POINT: 'Point ( . )', PLUS: 'Plus (pavé)', MOINS: 'Moins (pavé)', PAUSE: 'Pause', CTRL: 'Ctrl', ALT: 'Alt', SHIFT: 'Maj', WIN: 'Windows' };
 const keyName = (k) => KEYNAMES[k] ?? k;
 
@@ -111,7 +113,7 @@ function drawPages() {
   $('dropPage').hidden = !now || trail.length > 1;
 }
 $('dropPage').onclick = () => { const id = page()[0], i = cfg.buttons.findIndex((b) => b.id === id), p = cfg.buttons[i], n = pages(cfg.buttons).indexOf(id) + 1; cfg.buttons.splice(i, 1); go([]); save(); toast(p.children.length ? `Page ${n} et ses boutons supprimés` : `Page ${n} supprimée`, () => { cfg.buttons.splice(i, 0, p); go([id]); save(); }); };
-function addIdea(idea) { const b = toButton(idea, uid()), { label, action } = b; here().push(b); change(); if (action.type === 'turn') turned_(action); else toast(`« ${label} » ajouté`, () => { const l = here(), i = l.indexOf(b); if (i >= 0) { l.splice(i, 1); change(); } }); }
+function addIdea(idea) { const bar = barOf({ action: idea[3] }); if (bar) { $('ideas').close(); return setBar(bar, 'grid'); } const b = toButton(idea, uid()), { label, action } = b; here().push(b); change(); if (action.type === 'turn') turned_(action); else toast(`« ${label} » ajouté`, () => { const l = here(), i = l.indexOf(b); if (i >= 0) { l.splice(i, 1); change(); } }); }
 
 /* ---------- Plateau ---------- */
 function drawBoard() {
@@ -161,7 +163,7 @@ $('room').addEventListener('drop', (e) => {
   if (at) putAt(id, at); else drawBoard();
 });
 function putAt(id, at) { const list = cells(); keepPlaces(list, cols, settle(list, cols, id, at)); sel = id; adding = false; change(); drawPanel(); }
-function nudge(b, dx, dy) { const n = b.size === 'small' ? 1 : 2, p = layout(cells(), cols)[b.id]; putAt(b.id, [p[0] + dx * n, p[1] + dy * n]); }
+function nudge(b, dx, dy) { const n = stepOf(b), p = layout(cells(), cols)[b.id]; putAt(b.id, [p[0] + dx * n, p[1] + dy * n]); }
 $('tidy').onclick = () => {
   const list = seen(), before = list.map((b) => b.pos); list.forEach((b) => { b.pos = { ...b.pos }; delete b.pos[cols]; }); change();
   toast('Boutons rangés', () => { list.forEach((b, i) => { b.pos = before[i]; }); change(); });
@@ -177,6 +179,7 @@ const wideOne = (q) => q.w > q.h;
 const current = () => { const d = device(); return side !== null && d.other && wideOne(d) !== side ? { ...d, ...d.other } : d; };
 // À la verticale, musique et volume se posent en haut ou en bas : on replace les zones tout de suite
 function arranged(s) {
+  s = { ...s, music: cfg.look.music === 'off' ? null : s.music, volume: cfg.look.volume === 'off' ? null : s.volume };
   if (isWide(s.w, s.h)) {
     const x = Math.min(s.grid.x, s.music?.x ?? 1e9, s.volume?.x ?? 1e9), a = s.area ?? { x, y: s.grid.y, w: s.grid.x + s.grid.w - x, h: s.grid.h };
     const g = metrics(deckLook(), { ...a, wide: true }).w, w = a.w - g - BETWEEN, y = a.y + HEAD + SPACE, end = a.y + a.h, flip = cfg.look.music === 'bottom' && cfg.look.volume === 'top';
@@ -203,16 +206,23 @@ function frame() {
   board.style.cssText = ''; cols = dress(board, deckLook(), s.wide ? { ...s.area, wide: true } : { w: s.grid.w }).cols; at(board, s.grid);
   const head = h('div', { className: 'ghost head' }, h('b', { textContent: trail.length > page().length ? listAt(trail.slice(0, -1)).find((b) => b.id === trail.at(-1))?.label || 'Dossier' : 'Deck' }), ...['sliders-horizontal', 'ellipsis'].map((n) => h('span', { className: 'round' }, glyph(n)))); at(head, s.head); f.prepend(head);
   for (const [key, q, name] of [['music', s.music, 'Musique'], ['volume', s.volume, 'Volume']]) if (q) {
-    const g = h('div', { className: 'ghost zone', tabIndex: 0, title: s.wide ? '' : 'Clique, ou glisse vers le haut ou le bas' }); g.setAttribute('role', 'button'); g.setAttribute('aria-label', name); g.dataset.zone = key;
+    const g = h('div', { className: 'ghost zone', tabIndex: 0, title: '' }); g.setAttribute('role', 'button'); g.setAttribute('aria-label', name); g.dataset.zone = key;
     if (key === 'music') g.append(h('div', { className: `now${s.wide ? ' tall' : ''}`, innerHTML: NOW })); else g.append(h('div', { className: 'vol' }, h('span', { className: 'round' }, glyph('volume-2')), h('div', { className: 'slider' }, h('i'), h('span'))));
-    at(g, q); f.prepend(g);
-    if (s.wide || s.w >= 760) { g.tabIndex = -1; g.classList.add('fixed'); continue; }
+    at(g, q); f.prepend(g); const free = !s.wide && s.w < 760;
+    const hide = h('button', { type: 'button', className: 'hide', title: 'Cacher cette barre', textContent: '×', onclick: (e) => { e.stopPropagation(); setBar(key, 'off'); } }); hide.setAttribute('aria-label', 'Cacher cette barre'); hide.onpointerdown = (e) => e.stopPropagation(); g.append(hide);
+    g.title = free ? "Glisse-la en haut, en bas ou au milieu de tes boutons. Clique pour l'inverser." : 'Glisse-la au milieu de tes boutons';
+    // Lâchée au milieu des boutons, elle y prend sa place ; près d'un bord, elle reste en haut ou en bas
     g.onpointerdown = (e) => {
-      g.setPointerCapture(e.pointerId); const y = e.clientY; let gone = 0;
-      g.onpointermove = (m) => { gone = m.clientY - y; g.style.transform = `translateY(${gone / k}px)`; };
-      g.onpointerup = () => { g.onpointermove = g.onpointerup = null; g.style.transform = ''; const to = Math.abs(gone) < 6 ? (cfg.look[key] === 'top' ? 'bottom' : 'top') : gone > 0 ? 'bottom' : 'top'; if (to !== cfg.look[key]) setLook({ [key]: to }); };
+      g.setPointerCapture(e.pointerId); const from = [e.clientX, e.clientY], grab = g.getBoundingClientRect(); let gone = [0, 0]; g.classList.add('moving');
+      g.onpointermove = (m) => { gone = [m.clientX - from[0], m.clientY - from[1]]; g.style.transform = `translate(${gone[0] / k}px, ${gone[1] / k}px)`; };
+      g.onpointercancel = () => { g.onpointermove = g.onpointerup = null; g.style.transform = ''; g.classList.remove('moving'); };
+      g.onpointerup = (m) => {
+        g.onpointercancel(); const far = Math.hypot(...gone), r = board.getBoundingClientRect(), y = (m.clientY - r.top) / r.height, x = (m.clientX - r.left) / r.width; if (far < 6) { if (free) setLook({ [key]: cfg.look[key] === 'top' ? 'bottom' : 'top' }); return; }
+        if (x > 0 && x < 1 && y > (free ? .06 : 0) && y < (free ? .9 : 1)) { const css = getComputedStyle(board), pitch = (parseFloat(css.getPropertyValue('--u')) + parseFloat(css.getPropertyValue('--g'))) / 2 * k; return setBar(key, 'grid', [0, Math.max(0, Math.round((grab.top + gone[1] - r.top) / pitch + board.scrollTop / (pitch / k)))]); }
+        const to = gone[1] > 0 ? 'bottom' : 'top'; if (free && to !== cfg.look[key]) setLook({ [key]: to });
+      };
     };
-    g.onkeydown = (e) => { if (e.key === 'Enter') setLook({ [key]: cfg.look[key] === 'top' ? 'bottom' : 'top' }); };
+    if (free) g.onkeydown = (e) => { if (e.key === 'Enter') setLook({ [key]: cfg.look[key] === 'top' ? 'bottom' : 'top' }); };
   }
   $('shape').textContent = `${cols} par ligne`; $('tidy').hidden = !seen().some((b) => b.pos?.[cols]);
   const d = device();
@@ -314,7 +324,7 @@ function actionFields(a, touch, redraw, setIcon = () => {}, b = null) {
   if (a.type === 'webhook') { const t = h('textarea', { value: a.message, rows: 4, maxLength: 1900, oninput: () => { a.message = t.value; touch(); } }); out.push(field('Lien du webhook', textInput(a.url, (v) => { a.url = v; touch(); }, { type: 'url', placeholder: 'https://discord.com/api/webhooks/…' }), 'Dans Discord : paramètres du salon, Intégrations, Webhooks.'), field('Message', t)); }
   if (a.type === 'power') choice('Commande', 'cmd', [['sleep', 'Mettre en veille'], ['screenoff', "Éteindre l'écran"], ['restart', 'Redémarrer'], ['shutdown', 'Éteindre']], { sleep: 'moon', screenoff: 'monitor-off', restart: 'refresh-cw', shutdown: 'power' }, 'Éteindre et redémarrer demandent un deuxième appui.');
   if (a.type === 'timer') out.push(field('Durée (minutes)', textInput(a.minutes, (v) => { a.minutes = Number(v); touch(); }, { type: 'number', min: 0.5, max: 600, step: 0.5 }), 'Un appui lance, un autre arrête. Le PC et le téléphone préviennent à la fin.'));
-  if (a.type === 'widget') choice('Afficher', 'show', [['clock', "L'heure"], ['cpu', 'Le processeur'], ['ram', 'La mémoire'], ['gpu', 'La carte graphique'], ['gputemp', 'La température de la carte graphique'], ['vram', 'La mémoire vidéo']], { clock: 'clock', cpu: 'cpu', ram: 'memory-stick', gpu: 'gpu', gputemp: 'thermometer', vram: 'memory-stick' }, a.show.startsWith('gpu') || a.show === 'vram' ? 'Pour les cartes NVIDIA.' : undefined);
+  if (a.type === 'widget' && !barOf({ action: a })) choice('Afficher', 'show', [['clock', "L'heure"], ['cpu', 'Le processeur'], ['ram', 'La mémoire'], ['gpu', 'La carte graphique'], ['gputemp', 'La température de la carte graphique'], ['vram', 'La mémoire vidéo']], { clock: 'clock', cpu: 'cpu', ram: 'memory-stick', gpu: 'gpu', gputemp: 'thermometer', vram: 'memory-stick' }, a.show.startsWith('gpu') || a.show === 'vram' ? 'Pour les cartes NVIDIA.' : undefined);
   if (a.type === 'sound') {
     const f = h('input', { type: 'file', accept: '.mp3,.wav,audio/mpeg,audio/wav', hidden: true, onchange: async () => { const x = f.files[0]; if (!x) return; try { a.file = (await api('POST', 'sound', x)).file; a.name = x.name.slice(0, 80); touch(); redraw(); } catch (e) { toast(e.message); } } });
     out.push(h('div', { className: 'field' }, h('span', { className: 'name', textContent: 'Son' }), h('button', { type: 'button', className: 'plain', textContent: a.name || 'Choisir un MP3 ou un WAV', onclick: () => f.click() }), f, h('p', { textContent: 'Il sort des haut-parleurs du PC.' })),
@@ -353,7 +363,7 @@ function remove(b) { const l = here(), i = l.indexOf(b), where = [...trail]; l.s
 /* ---------- Clic droit ---------- */
 function openMenu(e, b) {
   const m = $('menu'), item = (text, on, cls = '') => h('button', { type: 'button', textContent: text, className: cls, onclick: () => { m.hidden = true; on(); } });
-  m.replaceChildren(segments(SIZES, b.size ?? 'normal', (v) => { resize(cells(), b.id, v); m.hidden = true; change(); drawPanel(); }), ...(b.children ? [item('Ouvrir le dossier', () => go([...trail, b.id]))] : []), item('Dupliquer', () => duplicate(b)), item('Supprimer', () => remove(b), 'danger'));
+  m.replaceChildren(segments(sizesOf(b), b.size ?? 'normal', (v) => { resize(cells(), b.id, v); m.hidden = true; change(); drawPanel(); }), ...(b.children ? [item('Ouvrir le dossier', () => go([...trail, b.id]))] : []), item('Dupliquer', () => duplicate(b)), item('Supprimer', () => remove(b), 'danger'));
   m.hidden = false; m.style.left = `${Math.min(e.clientX, innerWidth - m.offsetWidth - 10)}px`; m.style.top = `${Math.min(e.clientY, innerHeight - m.offsetHeight - 10)}px`; 
 }
 addEventListener('pointerdown', (e) => { if (!$('menu').contains(e.target)) $('menu').hidden = true; });
@@ -374,7 +384,7 @@ async function setLook(change) { cfg.look = { ...cfg.look, ...change }; drawBoar
 function lookPanel() {
   return h('section', { className: 'card' }, h('h3', { textContent: 'Apparence du deck' }), h('p', { className: 'hint', textContent: screens.length > 1 ? 'La même partout, sauf la taille des boutons, que tu règles pour chaque appareil.' : 'La même sur le PC, le téléphone et la tablette.' }),
     ...fondFields(),
-    ...LOOKS.map(([key, title, options]) => h('div', { className: 'field' }, h('span', { className: 'name', textContent: title }, ...(key === 'size' && screens.length > 1 ? [h('small', { textContent: titleOf(device()) })] : [])), segments(options, deckLook()[key], (v) => (key === 'size' ? setSize(v) : setLook({ [key]: v }))))),
+    ...LOOKS.map(([key, title, options]) => ['music', 'volume'].includes(key) ? h('div', { className: 'field' }, h('span', { className: 'name', textContent: title }), segments([['top', 'Haut'], ['bottom', 'Bas'], ['grid', 'Boutons'], ['off', 'Cachée']], barPlace(key), (v) => setBar(key, v)), ...(barPlace(key) === 'grid' ? [h('p', { textContent: 'Elle est parmi tes boutons : glisse-la où tu veux, et change sa taille avec un clic droit.' })] : [])) : h('div', { className: 'field' }, h('span', { className: 'name', textContent: title }, ...(key === 'size' && screens.length > 1 ? [h('small', { textContent: titleOf(device()) })] : [])), segments(options, deckLook()[key], (v) => (key === 'size' ? setSize(v) : setLook({ [key]: v }))))),
     h('div', { className: 'field' }, check('Afficher les noms', cfg.look.names, (v) => setLook({ names: v })), check('Lueur de la pochette en fond, sur le téléphone', cfg.look.glow, (v) => setLook({ glow: v }))));
 }
 /* ---------- Fond et transparence ---------- */
@@ -400,10 +410,12 @@ function drawFond() { const f = $('frame'); let n = f.querySelector(':scope > .f
 /* ---------- En direct : état des boutons, et changements faits sur le téléphone ---------- */
 let live = null, lit = {}, art = '';
 let pc = null, pcAt = 0;
+function level(v, x) { const p = Math.round(x.volume * 100), t = v.querySelector('.slider'); if (!t.firstChild) t.append(h('i'), h('span')); t.firstChild.style.width = `${p}%`; t.lastChild.textContent = p; t.classList.toggle('off', x.muted); }
 function paintZones() {
   const m = $('frame').querySelector('[data-zone=music] .now'), v = $('frame').querySelector('[data-zone=volume]');
   if (m) { fillNow(m, pc?.media ?? null); progress(m, pc?.media, pcAt); }
-  if (v && pc?.volume >= 0) { const p = Math.round(pc.volume * 100); v.querySelector('i').style.width = `${p}%`; v.querySelector('.slider span').textContent = p; v.querySelector('.slider').classList.toggle('off', pc.muted); }
+  $('board').querySelectorAll('.key.bar').forEach((n) => { if (n.dataset.bar === 'music') { fillNow(n.firstChild, pc?.media ?? null); progress(n.firstChild, pc?.media, pcAt); } else if (pc?.volume >= 0) level(n, pc); });
+  if (v && pc?.volume >= 0) level(v, pc);
 }
 setInterval(() => { if (!document.hidden && cfg) paintZones(); }, 1000);
 function paintLights() { paintZones(); $('board').querySelectorAll('.key').forEach((k) => setLight(k, lit[k.dataset.id], art)); }
@@ -453,32 +465,84 @@ function drawPanel() {
   const a = b.action, touch = () => change(), top = p.scrollTop;
   const redraw = () => { drawPanel(); };
   const section = (title, ...kids) => h('section', { className: 'card' }, h('h3', { textContent: title }), ...kids);
-  const parts = [h('div', { className: 'who' }, iconNode(dressed(b).icon), h('div', {}, h('h2', { textContent: b.label || 'Sans nom' }), h('p', { textContent: kindOf(a) }))), field('Nom', textInput(b.label, (v) => { b.label = v; p.querySelector('.who h2').textContent = v || 'Sans nom'; touch(); }, { maxLength: 40 }))];
+  const parts = [h('div', { className: 'who' }, iconNode(dressed(b).icon), h('div', {}, h('h2', { textContent: b.label || 'Sans nom' }), h('p', { textContent: kindOf(a) }))), barOf(b) ? '' : field('Nom', textInput(b.label, (v) => { b.label = v; p.querySelector('.who h2').textContent = v || 'Sans nom'; touch(); }, { maxLength: 40 }))];
   const act = actionFields(a, touch, redraw, (n) => { if (b.icon.kind === 'set') b.icon = { kind: 'set', name: n }; }, b);
-  const doing = act.length ? section('Action', ...act) : section('Action', h('p', { className: 'hint', textContent: 'Rien à régler.' })); parts.push(doing);
+  const doing = act.length ? section('Action', ...act) : section('Action', h('p', { className: 'hint', textContent: 'Rien à régler.' })); if (!barOf(b)) parts.push(doing);
   if (LONGABLE.includes(a.type)) {
     const longKinds = [...KINDS, ANY].filter((k) => (kinds().includes(k) || (b.long && kindOf(b.long) === k[0])) && !NOT_INSIDE.includes(k[3]().type));
     doing.append(h('details', { open: !!b.long }, h('summary', { textContent: 'Appui long' }), field('Si on reste appuyé', select([['', 'Rien de plus'], ...longKinds.map((k) => [k[0], k[0]])], b.long ? kindOf(b.long) : '', (v) => { if (v) b.long = longKinds.find((k) => k[0] === v)[3](); else delete b.long; touch(); redraw(); })), ...(b.long ? actionFields(b.long, touch, redraw) : [])));
   }
-  const looks = section('Apparence', h('div', { className: 'field' }, h('span', { className: 'name', textContent: 'Taille' }), segments(SIZES, b.size ?? 'normal', (v) => { resize(cells(), b.id, v); touch(); drawPanel(); }), h('p', { textContent: { small: 'Un quart de bouton, sans le nom.', wide: "Deux boutons de large, avec l'état à côté.", big: 'Quatre boutons.' }[b.size] ?? 'La taille habituelle.' })));
+  const looks = section('Apparence', h('div', { className: 'field' }, h('span', { className: 'name', textContent: 'Taille' }), segments(sizesOf(b), b.size ?? 'normal', (v) => { resize(cells(), b.id, v); touch(); drawPanel(); }), h('p', { textContent: { small: 'Un quart de bouton, sans le nom.', wide: "Deux boutons de large, avec l'état à côté.", big: 'Quatre boutons.' }[b.size] ?? (barOf(b) ? 'Les longues prennent toute la ligne.' : 'La taille habituelle.') })));
   parts.push(looks);
   looks.append(h('div', { className: 'field' }, h('span', { className: 'name', textContent: 'Déplacer' }), h('div', { className: 'row moves' }, ...[['arrow-left', 'Gauche', -1, 0], ['arrow-up', 'Haut', 0, -1], ['arrow-down', 'Bas', 0, 1], ['arrow-right', 'Droite', 1, 0]].map(([n, t, x, y]) => { const m = h('button', { type: 'button', className: 'plain', title: t, onclick: () => nudge(b, x, y) }, iconNode({ kind: 'set', name: n })); m.setAttribute('aria-label', t); return m; })), h('p', { textContent: 'Ou glisse le bouton où tu veux. Tu peux laisser des cases vides.' })));
-  looks.append(h('div', { className: 'field' }, h('span', { className: 'name', textContent: 'Couleur' }), h('div', { className: 'row colors' }, ...cfg.colors.map((c) => { const x = h('button', { type: 'button', className: `c-${c}`, title: c, onclick: () => { b.color = c; touch(); drawPanel(); } }); x.setAttribute('aria-label', c); x.setAttribute('aria-pressed', b.color === c); return x; }))));
+  if (!barOf(b)) looks.append(h('div', { className: 'field' }, h('span', { className: 'name', textContent: 'Couleur' }), h('div', { className: 'row colors' }, ...cfg.colors.map((c) => { const x = h('button', { type: 'button', className: `c-${c}`, title: c, onclick: () => { b.color = c; touch(); drawPanel(); } }); x.setAttribute('aria-label', c); x.setAttribute('aria-pressed', b.color === c); return x; }))));
   if (a.type !== 'folder' && a.type !== 'widget') {
     const names = [...new Set(['Discord', 'Spotify', ...(b.logo && b.logo !== '-' ? [b.logo] : []), ...(apps ?? []).map((x) => x.name)])];
     looks.append(field("Logo d'une appli", select([['', appOf({ ...b, logo: '' }) ? `Automatique (${appOf({ ...b, logo: '' })})` : 'Automatique'], ['-', 'Aucun'], ...names.map((n) => [n, n])], b.logo ?? '', (v) => { b.logo = v; touch(); }), "Repris de l'appli installée sur ce PC."));
     if (!apps) loadApps().then(() => { if (chosen() === b && !p.contains(document.activeElement)) drawPanel(); }).catch(() => {});
   }
-  const own = (icon) => { b.icon = icon; if (a.type === 'app') b.logo = ''; touch(); };
-  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true, onchange: async () => { if (!file.files[0]) return; try { own({ kind: 'file', name: (await api('POST', 'icon', file.files[0])).name }); drawPanel(); } catch (e) { toast(e.message); } } });
-  if (a.type !== 'widget') looks.append(h('div', { className: 'field' }, h('span', { className: 'name', textContent: 'Icône' }),
-    h('div', { className: 'icons' }, ...Object.keys(ICONS).map((n) => { const x = h('button', { type: 'button', title: n, onclick: () => { own({ kind: 'set', name: n }); p.querySelectorAll('.icons button').forEach((o) => o.setAttribute('aria-pressed', o === x)); } }, iconNode({ kind: 'set', name: n })); x.setAttribute('aria-label', n); x.setAttribute('aria-pressed', b.icon.kind === 'set' && b.icon.name === n); return x; })),
-    h('p', {}, h('button', { type: 'button', className: 'plain', textContent: 'Mettre ma propre image', onclick: () => file.click() })), file));
+  if (a.type !== 'widget') {
+    const auto = a.type === 'folder' && b.face !== 'icon';
+    looks.append(h('div', { className: 'field' }, h('span', { className: 'name', textContent: 'Icône' }),
+      ...(a.type === 'folder' ? [segments([[true, 'Ses boutons'], [false, 'Une icône']], auto, (v) => { if (v) { delete b.face; touch(); drawPanel(); } else { b.face = 'icon'; if (b.icon.kind === 'set' && !b.logo) b.icon = { kind: 'set', name: b.icon.name }; touch(); drawPanel(); openPicker(b); } })] : []),
+      ...(auto ? [h('p', { textContent: 'Le dossier montre ses 4 premiers boutons.' })] : [h('button', { type: 'button', className: `pickone c-${b.color}`, onclick: () => openPicker(b) }, iconNode(dressed(b).icon), h('span', { textContent: "Changer d'icône" }))])));
+  }
   parts.push(h('div', { className: 'row actions' },
     ['folder', 'timer', 'widget', 'panel', 'turn'].includes(a.type) ? null : h('button', { type: 'button', className: 'plain', textContent: 'Tester', onclick: async () => { try { toast((await api('POST', 'test', { action: a })).text ?? 'Action envoyée'); } catch (e) { toast(e.message); } } }),
     h('button', { type: 'button', className: 'plain', textContent: 'Dupliquer', onclick: () => duplicate(b) }),
     h('button', { type: 'button', className: 'plain danger', textContent: 'Supprimer', onclick: () => remove(b) })));
   p.replaceChildren(...parts); if (p.dataset.b === b.id) p.scrollTop = top; else p.scrollTop = 0; p.dataset.b = b.id;
+}
+
+/* ---------- Choisir une icône : collection, émojis, applis ou image à soi ---------- */
+let picking = null, pickTab = 'icons', collection = null, emojis = null, pickMore = 0;
+const PICK_TABS = [['icons', 'Icônes'], ['emoji', 'Émojis'], ['apps', 'Applis'], ['mine', 'Mon image']];
+function openPicker(b) { picking = b.id; $('pickSearch').value = ''; drawPicker(); $('picker').showModal(); if (pickTab !== 'mine') $('pickSearch').focus(); }
+const picked = () => { let f = null; const seek = (l) => l.forEach((x) => { if (x.id === picking) f = x; if (x.children) seek(x.children); }); seek(cfg.buttons); return f; };
+function choose(icon, logo = '') { const b = picked(); if (!b) return $('picker').close(); b.icon = icon; if (b.action.type === 'app' || b.action.type === 'folder') b.logo = logo; if (b.children) b.face = 'icon'; $('picker').close(); change(); drawPanel(); if (logo) loadLogos(); }
+async function drawPicker() {
+  const list = $('pickList'), tab = pickTab, q = plain($('pickSearch').value.trim()), words = q.split(/\s+/).filter(Boolean), hit = (text) => words.every((w) => text.split(/[\s'’-]+/).some((x) => x.startsWith(w)));
+  $('pickTabs').replaceChildren(segments(PICK_TABS, tab, (v) => { pickTab = v; list.scrollTop = 0; drawPicker(); })); $('pickSearch').hidden = tab === 'mine'; clearTimeout(pickMore);
+  const cell = (icon, title, run, cls = '') => { const x = h('button', { type: 'button', title, className: cls, onclick: run }, iconNode(icon)); x.setAttribute('aria-label', title); return x; }, none = () => list.replaceChildren(h('p', { className: 'hint', textContent: 'Rien avec ce mot. Essaie un autre, ou mets ta propre image.' }));
+  // Beaucoup de cases : on pose le début tout de suite, puis la suite par paquets
+  const fill = (all) => { if (!all.length) return none(); const box = h('div', { className: 'picks-all' }); list.replaceChildren(box); let i = 0; const more = () => { if (pickTab !== tab || !box.isConnected) return; box.append(...all.slice(i, i += 160).map((f) => f())); if (i < all.length) pickMore = setTimeout(more, 30); }; more(); };
+  try {
+    if (tab === 'icons') {
+      if (!collection) { list.replaceChildren(h('p', { className: 'hint', textContent: 'Chargement…' })); collection = await fetch('/collection.json').then((x) => x.json()); if (pickTab !== tab) return; return drawPicker(); }
+      const first = Object.keys(ICONS).filter((n) => !q || hit(plain(n.replace(/-/g, ' ')))).map((n) => () => cell({ kind: 'set', name: n }, n.replace(/-/g, ' '), () => choose({ kind: 'set', name: n })));
+      const t = document.createElement('template'), draw = (n) => { t.innerHTML = `<svg viewBox="0 0 256 256" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${collection[n][1]}</svg>`; const title = n.slice(3).replace(/-/g, ' '), x = h('button', { type: 'button', title, onclick: () => choose({ kind: 'set', name: n }) }, t.content.firstChild); x.setAttribute('aria-label', title); return x; };
+      return fill([...(q ? [] : first), ...Object.keys(collection).filter((n) => !q || hit(collection[n][0])).map((n) => () => draw(n))]);
+    }
+    if (tab === 'emoji') {
+      if (!emojis) { emojis = await fetch(`/emojis-${EN ? 'en' : 'fr'}.json`).then((x) => x.json()); if (pickTab !== tab) return; return drawPicker(); }
+      return fill(emojis.filter((e) => !q || hit(e[2])).map(([e, name]) => () => cell({ kind: 'emoji', name: e }, name, () => choose({ kind: 'emoji', name: e }))));
+    }
+    if (tab === 'apps') {
+      if (!apps) { list.replaceChildren(h('p', { className: 'hint', textContent: 'Recherche des applis…' })); await loadApps(); if (pickTab !== tab) return; return drawPicker(); }
+      const l = apps.filter((x) => !q || hit(plain(x.name))); if (!l.length) return none();
+      return list.replaceChildren(h('div', { className: 'picks-apps' }, ...l.map((x) => h('button', { type: 'button', textContent: x.name, onclick: async (e) => { e.target.disabled = true; try { choose({ kind: 'file', name: (await api('POST', 'appicon', { path: x.path })).name }); } catch (err) { e.target.disabled = false; toast(err.message); } } }))));
+    }
+    list.replaceChildren(h('div', { className: 'pickmine' }, h('p', { textContent: 'Une photo, un logo ou un GIF : PNG, JPG, WebP ou GIF, 3 Mo maximum. Tu peux aussi coller une image avec Ctrl+V, ou la glisser ici.' }), h('button', { type: 'button', className: 'main', textContent: 'Choisir une image', onclick: () => $('pickFile').click() })));
+  } catch (e) { list.replaceChildren(h('p', { className: 'hint', textContent: e.message })); }
+}
+async function pickImage(f) { if (!f) return; try { choose({ kind: 'file', name: (await api('POST', 'icon', f)).name }); } catch (e) { toast(e.message); } }
+$('pickSearch').oninput = drawPicker; $('closePick').onclick = () => $('picker').close(); $('pickFile').onchange = () => { pickImage($('pickFile').files[0]); $('pickFile').value = ''; };
+$('picker').onpaste = (e) => { const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/')); if (f) { e.preventDefault(); pickImage(f); } };
+$('picker').ondragover = (e) => e.preventDefault(); $('picker').ondrop = (e) => { e.preventDefault(); pickImage([...e.dataTransfer.files].find((x) => x.type.startsWith('image/'))); };
+
+/* ---------- Barres Musique et Volume : en haut, en bas, cachées, ou posées parmi les boutons ---------- */
+const barKeys = (kind, l = cfg.buttons, out = []) => { for (const b of l) { if (barOf(b) === kind) out.push([l, b]); if (b.children) barKeys(kind, b.children, out); } return out; };
+const barPlace = (kind) => (barKeys(kind).length ? 'grid' : cfg.look[kind]);
+function setBar(kind, to, at = null) {
+  const was = structuredClone(cfg.buttons), look = cfg.look[kind];
+  if (to !== 'grid') { for (const [l, b] of barKeys(kind)) { const inside = !cfg.buttons.includes(b) && !cfg.buttons.some((x) => isPage(x) && x.children?.includes(b)); removeRow(withBack(keys(l), inside), b); l.splice(l.indexOf(b), 1); } if (sel && !chosen()) sel = null; }
+  else if (!barKeys(kind).length) {
+    const list = here(), b = { id: uid(), label: kind === 'music' ? 'Musique' : 'Volume', icon: { kind: 'set', name: kind === 'music' ? 'music' : 'volume-2' }, color: 'creme', logo: '', size: kind === 'music' ? 'full' : 'fullline', pos: {}, action: { type: 'widget', show: kind } }, rows = new Set([cols, ...list.flatMap((x) => Object.keys(x.pos ?? {}).map(Number))]);
+    list.unshift(b); for (const n of rows) insertRow(cells(), n, b, n === cols && at ? at[1] : 0);
+    sel = b.id; adding = false;
+  }
+  change(); setLook({ [kind]: to === 'grid' ? 'off' : to }); drawPanel();
+  toast(to === 'off' ? 'Barre cachée' : 'Barre déplacée', () => { cfg.buttons = was; try { listAt(trail); } catch { trail = []; } sel = null; change(); setLook({ [kind]: look }); drawPanel(); });
 }
 
 /* ---------- Idées ---------- */

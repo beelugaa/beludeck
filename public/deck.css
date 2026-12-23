@@ -85,3 +85,5 @@ body.edit .across #arrange { grid-area: 2 / 1; margin: 0; padding: 14px; border-
 .key.shot .pic { width: 86%; height: auto; aspect-ratio: 16 / 10; } .key.shot .pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
 .sing .tune { flex: none; } .sing .roll { padding-bottom: 30vh; } /* en % ce serait selon la largeur : trop haut sur tablette couchée */
 
+
+.key.bar.still > * { pointer-events: none; } .key.bar.sel { outline: 4px solid #fff; outline-offset: -2px; }
