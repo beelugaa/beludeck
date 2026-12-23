@@ -1,8 +1,8 @@
 // Affiche l'appli en anglais quand il le faut. Le français reste dans le code ; ici on remplace
 // les textes au moment où ils arrivent dans la page. Sans page (serveur, tests), rien ne change.
-import { translate, RECORD } from './en.js';
 const page = typeof document !== 'undefined', want = globalThis.LANGUE ?? 'auto';
 export const EN = page && (want === 'en' || (want !== 'fr' && !/^fr\b/i.test(navigator.language ?? 'fr')));
+const { translate, RECORD } = EN ? await import('./en.js') : {}; // 53 Ko que le français ne charge pas
 export const LOCALE = EN ? (/^en/i.test(navigator.language) ? navigator.language : 'en-GB') : 'fr-BE';
 export const tr = (s) => (EN ? translate(s) : s);
 // Nom donné à un nouveau bouton : « Enregistrer » y veut dire filmer, pas sauvegarder

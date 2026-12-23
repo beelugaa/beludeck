@@ -1,4 +1,4 @@
 /* Le chat du deck : une petite toile qui le suit */
-#chat { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; will-change: transform; filter: drop-shadow(0 2px 4px rgb(0 0 0 / .4)); }
+#chat { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; will-change: transform; }
 /* Le bouton s'enfonce un peu quand il atterrit dessus */
 .key.miaou .cap { animation: miaou .3s ease-out; } @keyframes miaou { 30% { transform: translateY(1.5%) scaleY(.985); } 65% { transform: translateY(-.6%) scaleY(1.005); } }

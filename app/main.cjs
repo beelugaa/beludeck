@@ -30,7 +30,7 @@ const startup = {
   set: (on) => app.setLoginItemSettings({ openAtLogin: on, args: ['--discret'] }),
 };
 function show() {
-  if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); return; }
+  clearTimeout(nap); if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); return; }
   win = new BrowserWindow({ width: 1240, height: 820, minWidth: 720, minHeight: 520, backgroundColor: '#000000', title: "Belu'Deck", icon: ICON, show: false, autoHideMenuBar: true,
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#ffffff', height: 46 },
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
@@ -41,12 +41,14 @@ function show() {
   win.webContents.on('dom-ready', () => win.webContents.executeJavaScript("document.body.classList.add('desktop')"));
   win.once('ready-to-show', () => win.show());
   // Fermer la fenêtre laisse le deck actif ; on le quitte depuis l'icône près de l'horloge
-  win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); leave(); } });
+  win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); leave(); rest(); } });
   win.on('closed', () => { win = null; });
   // Écrire la connexion sur le disque tout de suite, même si le PC s'éteint juste après
   const jar = win.webContents.session.cookies; jar.on('changed', () => jar.flushStore().catch(() => {}));
   win.loadURL(EDITOR);
 }
+// Fermée depuis deux minutes, la fenêtre est vraiment libérée : elle garde beaucoup de mémoire pour rien. Le deck continue.
+let nap = 0; const rest = () => { clearTimeout(nap); nap = setTimeout(() => { if (win && !win.isVisible()) win.destroy(); }, 120000); };
 // Fenêtre fermée sans « Rester connecté » : on se déconnecte, le téléphone continue de marcher
 async function leave() {
   const [c] = await win.webContents.session.cookies.get({ url: EDITOR, name: 'deck' });

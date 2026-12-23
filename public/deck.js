@@ -2,7 +2,6 @@ import { keycap, setLight, glyph, tick, clockText, dress, segments, LOOKS, SIZES
 import { layout, settle, keepPlaces, resize, setCells, ruler, isPage, keys, pages, turnTo, withBack } from './layout.js';
 import { cover, fillNow, progress, position as positionOf, isWide, fond } from './parts.js';
 import { EN } from './i18n.js';
-import { makeCat } from './cat.js';
 import { timing, joined } from './karaoke.js';
 import { askLogin, logout, forgetIfAsked, standalone } from './login.js';
 import { makeHub } from './hub.js';
@@ -136,11 +135,15 @@ const parts = {};
 for (const [cmd, name, label] of [['shuffle', 'shuffle', 'Aléatoire'], ['prev', 'skip-back', 'Précédent'], ['playpause', 'play', 'Lecture ou pause'], ['next', 'skip-forward', 'Suivant'], ['repeat', 'repeat', 'Répéter']]) {
   const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', label); if (cmd === 'playpause') x.className = 'main'; icon(x, name); x.onclick = () => send({ t: 'media', cmd }); parts[cmd] = x; player.querySelector('.transport').append(x);
 }
-let cat = null;
+// Le chat est une extension : son code n'est chargé que s'il est installé
+let cat = null, hasCat = false;
+async function setCat(on) {
+  hasCat = !!on; if (cat) return cat.follow(); if (!on || setCat.job) return;
+  setCat.job = import('./cat.js').then((m) => { cat = m.makeCat({ grid, allowed: () => hasCat && editing === null && !guest && !deck.hidden, playing: () => !!st.media?.playing }); }).catch(() => {}).finally(() => { setCat.job = null; });
+}
 function paint() {
   const m = st.media, tag = m?.art ?? '';
   grid.querySelectorAll('.key').forEach((k) => setLight(k, st.lights[k.dataset.id], tag));
-  cat ??= makeCat({ grid, allowed: () => look.cat !== false && editing === null && !guest && !deck.hidden, playing: () => !!st.media?.playing }); cat.music();
   const glow = document.querySelector('.glow'); cover(glow, tag); glow.classList.toggle('on', look.glow && !!tag && !!m?.playing);
   $('voice').hidden = !st.discord?.channel; $('voice').textContent = st.discord?.channel ? `En vocal, ${st.discord.channel}` : '';
   now.hidden = (!m && !deck.classList.contains('across')) || !prefs.music; fillNow(now, m); $('vol').hidden = !prefs.volume || !(st.volume >= 0);
@@ -192,7 +195,7 @@ async function connect() {
   s.onopen = () => { lastScreen = ''; retry = 0; clearTimeout(offTimer); offTimer = 0; online(true); fit(); };
   s.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.t === 'layout') { if (version !== null && version !== m.version) return location.reload(); version = m.version; offerInstall(); buttons = m.buttons; look = m.look; fond(document.querySelector('.fond'), look, document.documentElement); drawLooks(); hub.setExt(m.ext); remoteOn = m.remote; $('openPad').hidden = !remoteOn; if (!remoteOn && $('pad').open) $('pad').close(); draw(); }
+    if (m.t === 'layout') { if (version !== null && version !== m.version) return location.reload(); version = m.version; offerInstall(); buttons = m.buttons; look = m.look; fond(document.querySelector('.fond'), look, document.documentElement); drawLooks(); hub.setExt(m.ext); setCat(m.ext?.cat); remoteOn = m.remote; $('openPad').hidden = !remoteOn; if (!remoteOn && $('pad').open) $('pad').close(); draw(); }
     if (m.t === 'state') { st = m; seenAt = Date.now(); paint(); follow(); hub.song(songKey()); hub.video(m.video); }
     if (['voice', 'obs', 'sounds', 'twitch', 'chat', 'library', 'loved', 'tracks', 'videovol', 'kick'].includes(m.t)) hub.got(m);
     if (m.t === 'windows' && guest) { Object.assign(guest, m); draw(); }
@@ -230,13 +233,13 @@ document.querySelectorAll('.round.shut').forEach((x) => icon(x, 'x'));
 document.querySelectorAll('.shut').forEach((x) => { x.onclick = () => x.closest('dialog').close(); });
 document.querySelectorAll('.sheet').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d && e.clientY < d.getBoundingClientRect().top) d.close(); }));
 $('back').onclick = goBack; $('mute').onclick = () => send({ t: 'mute' });
-now.onclick = () => { if (!st.media) return; player.showModal(); player.classList.toggle('sing', prefs.lyrics); paint(); followLyrics(true); };
+now.onclick = () => { if (!st.media) return; player.showModal(); player.classList.toggle('sing', prefs.lyrics); paint(); followLyrics(true); wakeSing(); };
 
 /* ---------- Paroles en direct ---------- */
 const roll = $('lyrics').querySelector('.roll'), tune = $('lyrics').querySelector('.tune');
 let song = { key: null, lines: [], synced: false }, line = -1, freeUntil = 0, auto = false;
 icon($('lyricsBtn'), 'mic-vocal');
-$('lyricsBtn').onclick = () => { prefs.lyrics = !prefs.lyrics; keep(); player.classList.toggle('sing', prefs.lyrics); wantLyrics(); followLyrics(true); };
+$('lyricsBtn').onclick = () => { prefs.lyrics = !prefs.lyrics; keep(); player.classList.toggle('sing', prefs.lyrics); wantLyrics(); followLyrics(true); wakeSing(); };
 const songKey = () => (st.media ? `${st.media.title}|${st.media.artist}` : '');
 function note(text, retry) { roll.className = 'roll note'; const p = document.createElement('p'); p.textContent = text; roll.replaceChildren(p); if (retry) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Réessayer'; b.onclick = () => { song = { key: null, lines: [], synced: false }; wantLyrics(true); }; roll.append(b); } tune.hidden = true; }
 function wantLyrics(again) {
@@ -276,16 +279,17 @@ function followLyrics(force) {
   if (Date.now() < freeUntil) return; freeUntil = 0;
   roll.scrollTo({ top: x.offsetTop - roll.clientHeight * .36 + x.offsetHeight / 2, behavior: force === true ? 'auto' : 'smooth' });
 }
-setInterval(followLyrics, 100);
 // La ligne en cours se remplit mot par mot, à chaque image
-function sing() {
-  requestAnimationFrame(sing);
-  if (!player.open || !prefs.lyrics || !song.synced || line < 0 || !st.media) return;
+let singing = 0, looked = 0;
+const wakeSing = () => { singing ||= requestAnimationFrame(sing); };
+function sing(ms) {
+  singing = 0; if (!player.open || !prefs.lyrics) return; wakeSing(); // écran fermé : plus rien ne tourne
+  if (ms - looked > 90) { looked = ms; followLyrics(); }
+  if (!song.synced || line < 0 || !st.media) return;
   const p = position() + prefs.tune, l = song.lines[line], kids = roll.children[line].children;
   if (!l.text) { const w = l.words_[0], r = (p - w.a) / (w.b - w.a) * 3; for (let k = 0; k < 3; k++) kids[k].style.setProperty('--p', Math.max(0, Math.min(1, r - k)).toFixed(3)); return; }
   l.words_.forEach((w, k) => { const v = Math.max(0, Math.min(1, (p - w.a) / (w.b - w.a))); if (kids[k].v !== v) { kids[k].v = v; kids[k].style.setProperty('--p', v.toFixed(3)); kids[k].classList.toggle('now-w', v > 0 && v < 1); } });
 }
-requestAnimationFrame(sing);
 new ResizeObserver(() => followLyrics(true)).observe(roll);
 let mixTimer;
 $('openMixer').onclick = () => { $('mixer').querySelector('.list').replaceChildren(); $('mixer').showModal(); send({ t: 'mixer' }); mixTimer = setInterval(() => send({ t: 'mixer' }), 2000); };
@@ -299,7 +303,7 @@ function drawMixer(apps) {
   apps.forEach((a, i) => { const c = list.children[i]?.ctl; if (c) { c.set(a.volume); list.children[i].lastChild.classList.toggle('off', a.muted); } });
 }
 $('openSettings').onclick = () => $('settings').showModal();
-function setLook(change) { look = { ...look, ...change }; if ('cat' in change) cat?.follow(); drawLooks(); draw(); send({ t: 'look', look: change }); }
+function setLook(change) { look = { ...look, ...change }; drawLooks(); draw(); send({ t: 'look', look: change }); }
 function drawLooks() {
   $('looks').replaceChildren(...LOOKS.map(([key, title, options]) => { const f = document.createElement('label'), s = document.createElement('select'); f.className = 'line'; s.append(...options.map(([v, t]) => new Option(t, v))); s.value = look[key]; s.onchange = () => setLook({ [key]: options[s.selectedIndex][0] }); f.append(title, s); return f; }));
   document.querySelectorAll('[data-look]').forEach((i) => { i.checked = look[i.dataset.look]; i.onchange = () => setLook({ [i.dataset.look]: i.checked }); });

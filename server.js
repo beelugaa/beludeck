@@ -5,6 +5,8 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { gzip as zipped } from 'node:zlib';
+import { promisify } from 'node:util';
 import QRCode from 'qrcode';
 import { Store, cleanAction, processName, cleanSettings, cleanSounds, cleanOut, COLORS, walk } from './lib/store.js';
 import { WindowsBridge } from './lib/windows.js';
@@ -47,6 +49,7 @@ function imageType(buf) {
   return null;
 }
 
+const gzip = promisify(zipped);
 export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'), win = new WindowsBridge(), slowWin = new WindowsBridge(), startup = null, discord: discordOptions = {}, obs: obsOptions = {}, spotify: spotifyOptions = {}, twitch: twitchOptions = {}, kick: kickOptions = {}, player = null, screens = async () => [], pickFolder = null, gpu = new Gpu(), lyrics = new Lyrics(), updater = new Updater({ root: ROOT }), webFetch, pollMs = 1000 } = {}) {
   const store = new Store(dataDir, english ? translate : undefined);
 
@@ -243,7 +246,9 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
     key: (m) => { if (!REMOTE_KEYS.includes(m.k)) throw new Error('Touche inconnue'); return win.run('keys', [String(VK[m.k])]); },
   };
 
-  const poll = setInterval(refresh, pollMs);
+  // Personne ne regarde de près (éditeur seul, ou rien ne joue depuis une minute) : une lecture sur deux suffit
+  let turn = 0, touched = Date.now();
+  const poll = setInterval(() => { const phone = [...wss.clients].some((w) => !w.local), calm = Date.now() - touched > 60000 && !state?.media?.playing && !state?.video?.playing; if ((!phone || calm) && turn++ % 2) return; refresh(); }, pollMs);
   const beat = setInterval(() => wss.clients.forEach((ws) => { if (!ws.alive) return ws.terminate(); ws.alive = false; ws.ping(); }), 15000);
 
   wss.on('connection', (ws, req, device) => {
@@ -255,7 +260,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
     send(ws, layout()); if (ext().discord) send(ws, voiceView()); if (ext().obs) send(ws, obsView()); if (ext().sounds) send(ws, soundsView()); if (ext().kick) { kick.want(true); send(ws, kickView()); } if (ext().twitch) { twitch.want(true); send(ws, twitchView()); send(ws, { t: 'chat', list: twitch.chat }); }
     push(true, ws); refresh(false, ws);
     ws.on('message', async (raw) => {
-      let m; try { m = JSON.parse(raw); } catch { return; }
+      let m; try { m = JSON.parse(raw); } catch { return; } touched = Date.now();
       try {
         if (m?.t === 'press') {
           const b = store.find(m.id);
@@ -410,12 +415,15 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
   };
 
   const reply = (res, status, data, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }); res.end(JSON.stringify(data)); };
-  function file(res, full, cache = 'no-cache') {
-    fs.readFile(full, (err, buf) => {
-      if (err) { res.writeHead(404); return res.end('Introuvable'); }
-      res.writeHead(200, { 'Content-Type': TYPES[path.extname(full)] ?? 'application/octet-stream', 'Cache-Control': cache });
-      res.end(buf);
-    });
+  // Les pages sont compressées une fois et gardées en mémoire. Un appareil qui les a déjà ne les retélécharge pas (304).
+  const kept = new Map(), TEXT = /\.(js|css|html|svg|webmanifest)$/;
+  async function file(req, res, full, cache = 'no-cache') {
+    try {
+      const s = await fs.promises.stat(full); if (!s.isFile()) throw oops(404, 'Introuvable'); const tag = `"${s.size.toString(36)}-${Math.round(s.mtimeMs).toString(36)}"`, small = TEXT.test(full), head = { 'Content-Type': TYPES[path.extname(full)] ?? 'application/octet-stream', 'Cache-Control': cache, ETag: tag, ...(small && { Vary: 'Accept-Encoding' }) };
+      if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); return res.end(); }
+      let k = small ? kept.get(full) : null; if (k?.tag !== tag) { const buf = await fs.promises.readFile(full); k = { tag, buf, gz: small ? await gzip(buf) : null }; if (small) kept.set(full, k); }
+      const zip = k.gz && /\bgzip\b/.test(req.headers['accept-encoding'] ?? ''); res.writeHead(200, { ...head, ...(zip && { 'Content-Encoding': 'gzip' }) }); res.end(zip ? k.gz : k.buf);
+    } catch { if (!res.headersSent) { res.writeHead(404); res.end('Introuvable'); } else res.end(); }
   }
 
   async function handle(req, res) {
@@ -471,7 +479,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
     if (p.startsWith('/icones/')) {
       const name = p.slice(8);
       if (!allowed(req) || !/^[a-f0-9]{16}\.(png|jpg|webp|gif)$/.test(name)) throw oops(404, 'Introuvable');
-      return file(res, path.join(store.icons, name), 'private, max-age=31536000, immutable');
+      return file(req, res, path.join(store.icons, name), 'private, max-age=31536000, immutable');
     }
     // Langue choisie sur le PC, lue par la page avant tout le reste. Elle cache la page le temps de traduire.
     if (p === '/langue.js') {
@@ -482,7 +490,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
     if (EDITOR_FILES.has(rel) && !isLocal(req)) throw oops(403, "L'éditeur s'ouvre uniquement sur le PC, à l'adresse http://localhost");
     const full = path.join(PUBLIC, path.normalize(decodeURIComponent(rel)));
     if (!full.startsWith(PUBLIC + path.sep)) throw oops(404, 'Introuvable');
-    return file(res, full);
+    return file(req, res, full);
   }
 
   const server = http.createServer((req, res) => handle(req, res).catch((e) => {

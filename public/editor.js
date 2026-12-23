@@ -363,7 +363,7 @@ function lookPanel() {
   return h('section', { className: 'card' }, h('h3', { textContent: 'Apparence du deck' }), h('p', { className: 'hint', textContent: 'La même sur le PC, le téléphone et la tablette.' }),
     ...fondFields(),
     ...LOOKS.map(([key, title, options]) => h('div', { className: 'field' }, h('span', { className: 'name', textContent: title }), segments(options, cfg.look[key], (v) => setLook({ [key]: v })))),
-    h('div', { className: 'field' }, check('Afficher les noms', cfg.look.names, (v) => setLook({ names: v })), check('Lueur de la pochette en fond, sur le téléphone', cfg.look.glow, (v) => setLook({ glow: v })), check('Petit chat qui se balade, sur la tablette', cfg.look.cat !== false, (v) => setLook({ cat: v }))));
+    h('div', { className: 'field' }, check('Afficher les noms', cfg.look.names, (v) => setLook({ names: v })), check('Lueur de la pochette en fond, sur le téléphone', cfg.look.glow, (v) => setLook({ glow: v }))));
 }
 /* ---------- Fond et transparence ---------- */
 const SWATCHES = [['#0b1d3a'], ['#2a0f3d'], ['#3a0f18'], ['#0f3323'], ['#1c1c1e'], ['#1b2a6b', '#6a1b9a'], ['#ff5f6d', '#5b2a86'], ['#0f2027', '#2c7a7b'], ['#42275a', '#734b6d'], ['#f7971e', '#8e2de2']];
@@ -497,7 +497,7 @@ let presets = null, obs = null, spot = null, twitch = null, kickIt = null, sons 
 const ABOUT = {
   spotify: ['music', 'Musique, paroles, likes et playlists'], twitch: ['tv', 'Chat, clips, titre et spectateurs'], sounds: ['audio-lines', 'Tes sons en un appui, même dans le vocal'], discord: ['message-circle', "Micro, salon vocal et partage d'écran"],
   youtube: ['tv', 'Pause, avance, volume et recherche'], kick: ['tv', 'Spectateurs, titre et messages'],
-  obs: ['video', 'Live, enregistrement et scènes'], medal: ['clapperboard', 'Garder tes meilleurs moments de jeu'],
+  obs: ['video', 'Live, enregistrement et scènes'], medal: ['clapperboard', 'Garder tes meilleurs moments de jeu'], cat: ['cat', 'Il court sur tes boutons, sur le téléphone et la tablette'],
 };
 async function readObs() { try { obs = await api('GET', 'obs'); } catch { return; } $('oForm').hidden = obs.configured; $('oOn').hidden = !obs.configured; $('oState').textContent = obs.linked ? 'Relié.' : obs.error || "OBS n'est pas ouvert. La liaison se fera toute seule."; again('obs'); }
 // Installées : ce qui sert déjà. Marketplace : tout ce qu'on peut ajouter.

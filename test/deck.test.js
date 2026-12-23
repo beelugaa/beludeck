@@ -344,9 +344,9 @@ test('voyants : muet, volume, pause Spotify', () => {
 /* ---------- Extensions ---------- */
 test('extensions : éteintes sur une nouvelle installation, gardées sur un deck existant', async (t) => {
   const a = await setup(t, { fresh: true }), cfg = (await a.pcCall('GET', '/api/admin/config')).json();
-  assert.deepEqual(cfg.settings.ext, { spotify: false, discord: false, twitch: false, sounds: false, obs: false, medal: false, youtube: false, kick: false }); assert.ok(a.deck.discord.stopped && a.deck.obs.stopped);
+  assert.deepEqual(cfg.settings.ext, { spotify: false, discord: false, twitch: false, sounds: false, obs: false, medal: false, youtube: false, kick: false, cat: false }); assert.ok(a.deck.discord.stopped && a.deck.obs.stopped);
   assert.ok(cfg.buttons.every((b) => !['media', 'discord', 'obs', 'game'].includes(b.action.type)));
-  const b = await setup(t); assert.deepEqual((await b.pcCall('GET', '/api/admin/config')).json().settings.ext, { spotify: true, discord: true, twitch: true, sounds: true, obs: true, medal: true, youtube: true, kick: true });
+  const b = await setup(t); assert.deepEqual((await b.pcCall('GET', '/api/admin/config')).json().settings.ext, { spotify: true, discord: true, twitch: true, sounds: true, obs: true, medal: true, youtube: true, kick: true, cat: false });
   // Éteindre une extension : son bouton reste, grisé, et explique quoi faire
   const ws = await b.socket(await b.pairPhone()); await ws.next('layout');
   assert.equal((await b.pcCall('PUT', '/api/admin/settings', { body: { ext: { spotify: false } } })).json().settings.ext.discord, true);
@@ -395,7 +395,7 @@ test('désinstaller : trouve ce qui sert encore, et ne retire que ça', async ()
 test('extension Jeux retirée : ses boutons partent, le reste du deck est intact', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-')); t.after(() => fs.rmSync(dir, { recursive: true })); const game = { type: 'game', path: 'steam://rungameid/1', name: 'x', process: '' }, panel = { type: 'panel', show: 'games' };
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ look: { size: 1 }, settings: { ext: { spotify: true, discord: true, games: true, obs: true } }, buttons: [B('Mes jeux', panel), B('Vocal', { type: 'panel', show: 'voice' }), { ...B('Verrou', { type: 'lock' }), long: game }, B('Suite', { type: 'multi', steps: [{ wait: 0, action: game }, { wait: 0, action: { type: 'mic' } }] }), { ...B('Dossier', { type: 'folder' }), children: [B('Forza', game), B('Micro', { type: 'mic' })] }] }));
-  const s = new Store(dir); assert.ok(!fs.readdirSync(dir).some((f) => f.includes('abime'))); assert.deepEqual(s.data.buttons.map((b) => b.label), ['Vocal', 'Verrou', 'Suite', 'Dossier']); assert.equal(s.data.buttons[1].long, undefined); assert.equal(s.data.buttons[2].action.steps.length, 1); assert.deepEqual(s.data.buttons[3].children.map((b) => b.label), ['Micro']); assert.deepEqual(s.data.settings.ext, { spotify: true, discord: true, twitch: true, sounds: true, obs: true, medal: true, youtube: true, kick: true }); assert.equal(s.data.look.size, 1);
+  const s = new Store(dir); assert.ok(!fs.readdirSync(dir).some((f) => f.includes('abime'))); assert.deepEqual(s.data.buttons.map((b) => b.label), ['Vocal', 'Verrou', 'Suite', 'Dossier']); assert.equal(s.data.buttons[1].long, undefined); assert.equal(s.data.buttons[2].action.steps.length, 1); assert.deepEqual(s.data.buttons[3].children.map((b) => b.label), ['Micro']); assert.deepEqual(s.data.settings.ext, { spotify: true, discord: true, twitch: true, sounds: true, obs: true, medal: true, youtube: true, kick: true, cat: false }); assert.equal(s.data.look.size, 1);
 });
 
 test('un seul appareil : le nouveau déconnecte l\'ancien, jamais le PC', async (t) => {
@@ -604,6 +604,17 @@ test('fond du deck et transparence : valeurs nettoyées, jamais un lien', async 
 });
 test('ouvrir un dossier : seulement un dossier, son chemin ne va jamais au téléphone', async (t) => {
   const { win, pcCall, socket, pairPhone } = await setup(t, { pickFolder: async () => 'D:\\Jeux' }); assert.equal((await pcCall('POST', '/api/admin/dossier', { body: {} })).json().path, 'D:\\Jeux');
-  await pcCall('PUT', '/api/admin/config', { body: { buttons: [B('Mes jeux', { type: 'dir', path: 'D:\\Je"ux' })] } }); const ws = await socket(await pairPhone()), { buttons, look } = await ws.next('layout'); assert.ok(!JSON.stringify(buttons).includes('D:')); assert.equal(look.cat, true);
+  await pcCall('PUT', '/api/admin/config', { body: { buttons: [B('Mes jeux', { type: 'dir', path: 'D:\\Je"ux' })] } }); const ws = await socket(await pairPhone()), { buttons } = await ws.next('layout'); assert.ok(!JSON.stringify(buttons).includes('D:'));
   win.calls.length = 0; ws.send(JSON.stringify({ t: 'press', id: buttons[0].id })); assert.equal((await ws.next('done')).ok, true); assert.deepEqual(win.calls.find((c) => c[0] === 'opendir'), ['opendir', 'D:\\Jeux']); ws.close();
+});
+
+test('le chat est une extension : absent au départ, gardé par ceux qui l’avaient déjà', async (t) => {
+  const mk = (raw) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); if (raw) fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify(raw)); return new Store(d).data.settings.ext.cat; };
+  assert.equal(mk(), false); assert.equal(mk({ buttons: [], look: {} }), false); assert.equal(mk({ buttons: [], look: {}, settings: { ext: { spotify: true } } }), false);
+  assert.equal(mk({ buttons: [], look: { cat: true }, settings: { ext: { spotify: true } } }), true); assert.equal(mk({ buttons: [], look: { cat: false }, settings: {} }), false); assert.equal(mk({ buttons: [], look: { cat: true }, settings: { ext: { cat: false } } }), false);
+});
+test('les fichiers sont compressés, et pas renvoyés quand l’appareil les a déjà', async (t) => {
+  const { deck } = await setup(t), port = deck.server.address().port, get = (headers) => new Promise((ok) => http.get({ port, host: '127.0.0.1', path: '/deck.js', headers }, (r) => { const l = []; r.on('data', (x) => l.push(x)); r.on('end', () => ok({ s: r.statusCode, h: r.headers, b: Buffer.concat(l) })); }));
+  const raw = await get({}), zip = await get({ 'accept-encoding': 'gzip, deflate' }); assert.equal(raw.h['content-encoding'], undefined); assert.equal(zip.h['content-encoding'], 'gzip'); assert.ok(zip.b.length < raw.b.length / 2); assert.deepEqual(zlib.gunzipSync(zip.b), raw.b);
+  const again = await get({ 'if-none-match': raw.h.etag }); assert.equal(again.s, 304); assert.equal(again.b.length, 0);
 });

@@ -6,6 +6,7 @@ const IDLE = 20, SLEEPY = 240, STOP = Symbol('stop'), RUN = 255, WALK = 66;
 const rnd = (a, b) => a + Math.random() * (b - a), one = (l) => l[Math.floor(Math.random() * l.length)], mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function makeCat({ grid, allowed, playing }) {
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/cat.css' }));
   const el = document.createElement('canvas'); el.id = 'chat'; el.hidden = true; el.setAttribute('aria-hidden', 'true'); document.body.append(el);
   const c = el.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)'), rig = new Rig();
   // on : le bouton sous ses pattes. at : sa place dessus, de 0 à 1. v : sa vitesse. air : le saut en cours
@@ -13,7 +14,7 @@ export function makeCat({ grid, allowed, playing }) {
 
   /* ---------- Le terrain ---------- */
   const height = () => (grid.querySelector('.key:not(.small)') ?? grid.querySelector('.key'))?.getBoundingClientRect().height ?? 90;
-  function measure() { const h = clamp(height() * .54, 42, 108); unit = h / 100; const b = Math.ceil(h * 3.2), d = Math.min(3, devicePixelRatio || 1); if (b !== box) { box = b; el.width = el.height = b * d; el.style.width = el.style.height = `${b}px`; c.setTransform(d, 0, 0, d, 0, 0); } }
+  function measure() { const h = clamp(height() * .54, 42, 108); unit = h / 100; const b = Math.ceil(h * 2.6), d = Math.min(2.5, devicePixelRatio || 1); if (b !== box) { box = b; el.width = el.height = b * d; el.style.width = el.style.height = `${b}px`; c.setTransform(d, 0, 0, d, 0, 0); } }
   const find = (id) => (id ? grid.querySelector(`[data-id="${CSS.escape(id)}"]`) : null);
   const visible = (k) => { const r = k.getBoundingClientRect(), g = grid.getBoundingClientRect(); return r.width && r.top >= Math.max(0, g.top - 4) && r.bottom <= innerHeight + 4 && r.left >= -2 && r.right <= innerWidth + 2; };
   const keys = () => [...grid.querySelectorAll('.key')].filter(visible);
@@ -123,7 +124,8 @@ export function makeCat({ grid, allowed, playing }) {
 
   /* ---------- Image par image ---------- */
   function tick(ms) {
-    frame = 0; if (el.hidden || document.hidden) return; frame = requestAnimationFrame(tick); const gap = (ms - last) / 1000; if (gap < (rig.p.eye < .1 && resting ? .045 : .006)) return; last = ms; if (document.querySelector('dialog[open]')) return; const dt = Math.min(.05, gap); idle += dt; still += dt;
+    frame = 0; if (el.hidden || document.hidden) return; frame = requestAnimationFrame(tick); const gap = (ms - last) / 1000; if (gap < (air || v || rig.gait > .01 || !resting ? .006 : rig.p.eye < .1 && !rig.p.happy ? .062 : .03)) return; // posé, il lui faut moins d'images
+    last = ms; if (document.querySelector('dialog[open]')) return; const dt = Math.min(.07, gap); idle += dt; still += dt;
     for (let s = 0; s < 2; s++) { const h = dt / 2; job?.(h); rig.update(h, rig.moved ?? 0); rig.moved = 0; }
     for (const w of waits.splice(0)) { w.s -= dt; if (w.s <= 0) w.r(); else waits.push(w); }
     if (resting && idle > IDLE && !calm.matches && rig.p.eye > .3) begin(stroll);
@@ -140,5 +142,5 @@ export function makeCat({ grid, allowed, playing }) {
   }
   let soon = 0; const later = () => { cancelAnimationFrame(soon); soon = requestAnimationFrame(follow); };
   addEventListener('resize', later); addEventListener('scroll', later, { capture: true, passive: true }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { start(); later(); } });
-  later(); return { follow: later, music() {}, rig, act: (n) => begin(async (z) => { resting = true; await sit(z); await (n === 'dance' ? dance(z) : n === 'nap' ? nap(z) : bored[n](z)); await rest(z); }) };
+  later(); return { follow: later, rig, act: (n) => begin(async (z) => { resting = true; await sit(z); await (n === 'dance' ? dance(z) : n === 'nap' ? nap(z) : bored[n](z)); await rest(z); }) };
 }
