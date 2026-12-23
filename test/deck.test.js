@@ -160,7 +160,7 @@ test('paroles : temps, titres à rallonge, recherche de secours, absence et pann
 const db = [{ id: 1, trackName: 'Demo', artistName: 'Autre', duration: 200, syncedLyrics: '[00:01.00]mauvais artiste' }, { id: 2, trackName: 'Demo', artistName: 'Élan', duration: 260, syncedLyrics: '[00:01.00]mauvaise durée' }, { id: 5, trackName: 'Demolition', artistName: 'Élan', duration: 200, syncedLyrics: '[00:01.00]mauvais titre' }, { id: 3, trackName: 'Demo', artistName: 'Élan', duration: 199, plainLyrics: 'texte' }, { id: 4, trackName: 'Demo (Live)', artistName: 'Elan', duration: 202, syncedLyrics: '[00:01.00]bon' }];
   const fetcher = async (u) => { asked.push(new URL(u)); if (mode === 'panne') throw new Error('x'); return u.includes('/search') ? { ok: true, status: 200, json: async () => (mode === 'vide' ? [] : mode === 'large' ? (u.includes('q=') ? db : []) : mode === 'version' ? [db[1]] : db) } : { ok: false, status: 404 }; };
   const l = new Lyrics({ fetcher }); const song = { title: 'Demo - Live', artist: 'Élan, Untel', album: 'A', dur: 200.4 };
-  assert.deepEqual(await l.find(song), { lines: [{ t: 1, text: 'bon' }], synced: true, instrumental: false });
+  { const x = await l.find(song); assert.deepEqual([x.lines, x.synced], [[{ t: 1, text: 'bon' }], true]); }
   assert.equal(asked[0].searchParams.get('duration'), '200'); const n = asked.length; await l.find(song); assert.equal(asked.length, n, 'gardé en mémoire');
   const l2 = new Lyrics({ fetcher }); mode = 'large'; assert.equal((await l2.find(song)).lines[0].text, 'bon', 'trouvé par la recherche large');
   const l3 = new Lyrics({ fetcher }); mode = 'version'; assert.deepEqual(await l3.find(song), { lines: [{ text: 'mauvaise durée' }], synced: false, instrumental: false }, 'autre version : texte sans les temps');
@@ -168,8 +168,8 @@ const db = [{ id: 1, trackName: 'Demo', artistName: 'Autre', duration: 200, sync
   mode = 'panne'; await assert.rejects(l.find({ ...song, title: 'Panne' }), /ne répond pas/); mode = 'ok'; assert.ok(await l.find({ ...song, title: 'Demo', dur: 201 }), 'une panne ne reste pas en mémoire');
 });
 test('paroles : deuxième service, limite respectée, paroles collées', async (t) => {
-  const asked = []; let mode = 'ok'; const hit = { trackName: 'Rare', artistName: 'Petit Groupe', duration: 100, syncedLyrics: '[00:02.00]trouvé' };
-  const fetcher = async (u, o) => { asked.push([u, o.headers['User-Agent']]); if (!u.includes('lrcmux')) { if (mode === 'panne') throw new Error('x'); return { ok: true, status: 200, json: async () => [] }; } if (mode === 'limite') return { ok: false, status: 429, headers: new Map([['retry-after', '60']]) }; return { ok: true, status: 200, json: async () => ({ ...hit, ...(mode === 'autre' && { artistName: 'Quelqu’un' }) }) }; };
+  const asked = []; let mode = 'ok'; const hit = { track: { title: 'Rare', artist: 'Petit Groupe', duration: 100 }, meta: { level: 'line', source: { id: 'deezer' } }, lines: [{ text: 'trouvé', start: 2000, end: 4000 }] };
+  const fetcher = async (u, o) => { asked.push([u, o.headers['User-Agent']]); if (!u.includes('lrcmux')) { if (mode === 'panne') throw new Error('x'); return { ok: true, status: 200, json: async () => [] }; } if (mode === 'limite') return { ok: false, status: 429, headers: new Map([['retry-after', '60']]) }; return { ok: true, status: 200, json: async () => ({ ...hit, ...(mode === 'autre' && { track: { ...hit.track, artist: 'Quelqu’un' } }) }) }; };
   const song = { title: 'Rare', artist: 'Petit Groupe', album: '', dur: 100 }, L = () => new Lyrics({ fetcher }), more = () => asked.filter(([u]) => u.includes('lrcmux')).length;
   assert.equal((await L().find(song)).lines[0].text, 'trouvé'); assert.match(asked.at(-1)[1], /^BeluDeck/); mode = 'autre'; assert.equal(await L().find(song), null, 'mauvais artiste refusé'); mode = 'panne'; assert.equal((await L().find(song)).synced, true, 'LRCLIB en panne : le second prend le relais');
   mode = 'limite'; const l = L(); assert.equal(await l.find(song), null); const n = more(); await l.find({ ...song, title: 'Autre' }); assert.equal(more(), n, 'on attend la fin de la limite');
@@ -665,4 +665,27 @@ test('icônes au choix : dossier, émoji, grande collection', async (t) => {
 test('insérer puis enlever une barre remet les boutons exactement comme avant', async () => {
   const { layout, insertRow, removeRow } = await import('../public/layout.js'), l = Array.from({ length: 7 }, (_, i) => ({ id: `b${i}`, size: i === 3 ? 'wide' : 'normal', pos: {} })), before = layout(l, 3), bar = { id: 'barre', size: 'full', pos: {}, action: { type: 'widget', show: 'music' } }; l.unshift(bar);
   insertRow(l, 3, bar, 3); const mid = layout(l, 3); assert.equal(mid.barre[1] % 2, 0); for (const b of l.slice(1)) assert.equal(mid[b.id][1], before[b.id][1] + (before[b.id][1] >= mid.barre[1] ? 2 : 0)); removeRow(l, bar); l.shift(); assert.deepEqual(layout(l, 3), before);
+});
+
+test('paroles : la version sur laquelle le plus de monde est d’accord, et le temps de chaque mot', async () => {
+  const { offset, agree } = await import('../lib/lyrics.js'), text = ['premier vers', 'second vers ici', 'troisième vers', 'quatrième vers', 'dernier vers'], lrc = (by) => text.map((x, i) => `[00:${(10 + i * 4 + by).toFixed(2).padStart(5, '0')}]${x}`).join('\n'), row = (id, by, duration = 200) => ({ id, trackName: 'Titre', artistName: 'Groupe', duration, syncedLyrics: lrc(by) });
+  assert.equal(offset(parseLrc(lrc(2)), parseLrc(lrc(0))).by, 2); assert.equal(agree([]), null);
+  const word = (by) => ({ track: { title: 'Titre', artist: 'Groupe', duration: 200 }, meta: { level: 'word', source: { id: 'deezer' } }, lines: text.map((x, i) => { const a = (10 + i * 4 + by) * 1000, w = x.split(' '); return { text: x, start: a, end: a + 2000, words: w.map((y, k) => ({ text: y, start: a + k * 500, end: a + k * 500 + 400 })) }; }) });
+  const find = async (rows, w) => new Lyrics({ fetcher: async (u) => (u.includes('lrcmux') ? (w ? { ok: true, status: 200, json: async () => w } : { ok: false, status: 404 }) : u.includes('/search') ? { ok: true, status: 200, json: async () => rows } : { ok: true, status: 200, json: async () => rows[0] }) }).find({ title: 'Titre', artist: 'Groupe', album: '', dur: 200 });
+  assert.equal((await find([row(1, 3), row(2, 0), row(3, .1), row(4, 0, 201)], null)).lines[0].t, 10, 'la première trouvée est fausse, les autres sont d’accord');
+  let x = await find([row(1, 0), row(2, .1)], word(0)); assert.equal(x.lines[0].words[1].t, 10.5); assert.equal(x.lines[0].words[1].b, 10.9);
+  x = await find([row(1, 0), row(2, .1)], word(1.5)); assert.ok(Math.abs(x.lines[0].words[0].t - 10) < .2, 'mots recalés sur les versions d’accord'); x = await find([row(1, 3)], word(0)); assert.equal(x.lines[0].t, 10, 'une seule version contre le mot par mot : elle perd');
+});
+test('horloge de la musique : pause, reprise, avance et gros écart avec Spotify', async () => {
+  const { SongClock } = await import('../lib/clock.js'), c = new SongClock(), T = 1e12, near = (a, b, m) => assert.ok(Math.abs(a - b) < .35, `${m} : ${a} au lieu de ${b}`); let upd = T, base = 50;
+  const win = (s, playing) => c.read({ title: 'a', artist: 'b', playing, at: T + s * 1000, upd, pos: playing ? base + (T + s * 1000 - upd) / 1000 : base });
+  near(win(0, true), 50, 'départ'); near(win(4, true), 54, 'lecture'); near(win(4.5, false), 54.25, 'pause sans mise à jour de Windows'); near(win(14.5, false), 54.25, 'toujours en pause'); near(win(15, true), 54.5, 'reprise : la pause ne compte pas'); near(win(20, true), 59.5, 'suite');
+  upd = T + 21000; base = 60.5; near(win(22, true), 61.5, 'Windows à jour : on le croit'); upd = T + 23000; base = 120; near(win(23.5, true), 120.5, 'avance dans le titre'); assert.equal(c.jumped, true);
+  c.check(121.2, T + 24000); near(win(24.5, true), 121.5, 'petit écart : rien ne bouge'); c.check(124, T + 25000); c.check(125.1, T + 26000); near(win(26, true), 125, 'grand écart confirmé : corrigé'); assert.equal(c.read({ title: 'z', artist: 'b', playing: true, at: T + 27000, upd: T + 27000, pos: 0 }), 0);
+});
+test('calage : propre à un titre, gardé sur le PC, suivi si la source change', async (t) => {
+  const fetcher = async (u) => ({ ok: true, status: 200, json: async () => (u.includes('lrcmux') ? {} : u.includes('/search') ? [] : { trackName: 'Voyager', artistName: 'Daft Punk', duration: 227, syncedLyrics: '[00:10.00]un\n[00:14.00]deux' }) }), { socket, pairPhone, dir } = await setup(t, { lyrics: new Lyrics({ fetcher }) }), a = await socket(await pairPhone()); await a.next('state');
+  a.send('{"t":"lyrics"}'); const m = await a.next('lyrics'); assert.equal(m.shift, 0); a.send(JSON.stringify({ t: 'calage', key: m.key, v: -.6, ref: 10 })); assert.equal((await a.next('calage')).v, -.6); a.send('{"t":"lyrics"}'); assert.equal((await a.next('lyrics')).shift, -.6);
+  const l = new Lyrics({ fetcher, file: path.join(dir, 'mes-paroles.json') }), song = { title: 'Voyager', artist: 'Daft Punk' }; assert.equal(l.shiftOf(song, [{ t: 10 }]), -.6); assert.equal(l.shiftOf(song, [{ t: 11 }]), .4); assert.equal(l.shiftOf({ title: 'Autre', artist: 'X' }, [{ t: 10 }]), 0); l.setShift(song, 0, 10); assert.equal(l.shiftOf(song, [{ t: 10 }]), 0);
+  a.send('{"t":"clock","a":5}'); const k = await a.next('clock'); assert.equal(k.a, 5); assert.ok(Math.abs(k.b - Date.now()) < 1000); a.close();
 });

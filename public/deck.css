@@ -87,3 +87,5 @@ body.edit .across #arrange { grid-area: 2 / 1; margin: 0; padding: 14px; border-
 
 
 .key.bar.still > * { pointer-events: none; } .key.bar.sel { outline: 4px solid #fff; outline-offset: -2px; }
+
+#tuneHelp { margin: 0 0 8px; text-align: center; font-weight: 800; font-size: 15px; color: #fff; } #tuneHelp[hidden] { display: none; } #tuneAim { min-width: 132px; } #player .roll.aim button { color: rgb(255 255 255 / .8); } #player .roll.aim .on { color: #fff; } #player > #toast { position: fixed; }

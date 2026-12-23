@@ -49,7 +49,7 @@ Le reste est dans le [guide complet](LISEZMOI.md), avec les solutions aux probl�
 ## **Vie privée et sécurité**
 
 - Tes boutons, ton compte et tes connexions restent sur ton PC.
-- Quand tu ouvres les paroles, le titre, l'artiste, l'album et la durée partent vers [LRCLIB](https://lrclib.net), puis [LRCMux](https://lrcmux.dev) si besoin.
+- Quand tu ouvres les paroles, le titre, l'artiste, l'album et la durée partent vers [LRCLIB](https://lrclib.net), et [LRCMux](https://lrcmux.dev).
 - La liaison avec le téléphone n'est pas chiffrée : reste sur ton Wi-Fi, choisis un mot de passe que tu n'utilises nulle part ailleurs, et n'ouvre pas le port 4747 sur ta box.
 
 ## **Pour les développeurs**

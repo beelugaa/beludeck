@@ -17,6 +17,7 @@ import { SpotifyLink } from './lib/spotify.js';
 import { TwitchLink } from './lib/twitch.js';
 import { KickLink } from './lib/kick.js';
 import { Lyrics } from './lib/lyrics.js';
+import { SongClock } from './lib/clock.js';
 import { translate } from './public/en.js';
 import { Gpu } from './lib/gpu.js';
 import { ObsLink } from './lib/obs.js';
@@ -109,6 +110,14 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
 
   // ----- État du PC, envoyé seulement quand il change -----
   let state = null, sent = { rest: '', media: null, at: 0 }, polling = false, art = { key: '', buf: null, tag: '' }, shot = { key: '', buf: null, tag: '' }, cpu = 0;
+  // Pendant les paroles : lecture plus fréquente, et comparaison avec le compte Spotify. Notée dans data/ pour comprendre un décalage.
+  const clock = new SongClock(); let checkAt = 0, checking = false; const singing = () => [...wss.clients].some((w) => w.sing);
+  async function checkSong() {
+    const m = state?.media; if (checking || !m?.playing || !spotify.linked || Date.now() < checkAt || !singing()) return; checking = true; checkAt = Date.now() + 20000;
+    try { const w = await spotify.where(); if (!w || !w.playing || w.title !== state?.media?.title) return; const gap = clock.check(w.pos, w.at); if (gap === null) return; if (clock.gaps.length < 2) checkAt = Date.now() + 3000; noteTiming(`${w.title} | écart Spotify ${gap.toFixed(2)} s | correction ${clock.fix.toFixed(2)} s | mise à jour Windows il y a ${m.upd ? ((m.at - m.upd) / 1000).toFixed(1) : '?'} s`); if (clock.fix) refresh(); }
+    catch { /* au prochain passage */ } finally { checking = false; }
+  }
+  const timings = []; function noteTiming(text) { timings.push(`${new Date().toISOString().slice(11, 19)} ${text.replace(/[\r\n]+/g, ' ')}`); if (timings.length > 120) timings.shift(); fs.writeFile(path.join(dataDir, 'calage.txt'), timings.join('\n'), () => {}); }
   let songAt = 0; const missed_ = new Set(); lyrics.keep(path.join(dataDir, 'mes-paroles.json'));
   // Titres sans paroles, notés dans data/ pour comprendre pourquoi (jamais envoyés)
   function noteMissing(s) {
@@ -129,15 +138,15 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
     if (shot.key !== key) return; const tag = buf && buf.length < 3e6 && imageType(buf) ? crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16) : '';
     if (again && (!tag || tag === shot.tag)) setTimeout(() => shot.key === key && loadShot(key, false), 1500); shot = { key, buf: tag ? buf : null, tag }; push(true);
   }
-  const posNow = (m) => (m.playing ? Math.min(m.dur || Infinity, Math.round((m.pos + (Date.now() - state.at) / 1000) * 100) / 100) : m.pos);
+  const posNow = (m) => (m.playing ? Math.min(m.dur || Infinity, Math.round((m.pos + (Date.now() - (m.at || state.at)) / 1000) * 100) / 100) : m.pos);
   function message() {
     const { media, video, volume, muted } = state;
-    return { t: 'state', volume, muted, media: media && { ...media, pos: posNow(media), art: art.tag }, video: video && { playing: video.playing, title: video.title, artist: video.artist, dur: video.dur, pos: posNow(video), art: shot.tag }, discord: discord.state, spotify: ext().spotify ? spotify.state : { linked: false }, auto: autoFolder(store.data.buttons, state.front), lights: lights(store.data.buttons, state, { discord: discord.state, timers, cpu, gpu: gpu.value, obs: obs.view, ext: ext(), spotify: spotify.state, kick: kick.view, twitch: twitch.view, playing: nowPlaying(), preset: store.data.preset }) };
+    return { t: 'state', at: Date.now(), volume, muted, media: media && { ...media, at: undefined, upd: undefined, pos: posNow(media), art: art.tag }, video: video && { playing: video.playing, title: video.title, artist: video.artist, dur: video.dur, pos: posNow(video), art: shot.tag }, discord: discord.state, spotify: ext().spotify ? spotify.state : { linked: false }, auto: autoFolder(store.data.buttons, state.front), lights: lights(store.data.buttons, state, { discord: discord.state, timers, cpu, gpu: gpu.value, obs: obs.view, ext: ext(), spotify: spotify.state, kick: kick.view, twitch: twitch.view, playing: nowPlaying(), preset: store.data.preset }) };
   }
   function push(force, only) {
     if (!state) return;
     const m = message(); const { pos, ...media } = m.media ?? {}, { pos: vpos, ...video } = m.video ?? {};
-    const rest = JSON.stringify({ ...m, media, video });
+    const rest = JSON.stringify({ ...m, at: 0, media, video });
     // La position avance toute seule sur le téléphone : on ne la renvoie que si elle a sauté.
     // « state.at » : elle a été lue à ce moment-là, message() y ajoute le temps passé depuis (sinon les paroles prennent du retard)
     const since = (Date.now() - sent.at) / 1000, expected = sent.pos + (media.playing ? since : 0), slid = Math.abs((vpos ?? 0) - (sent.vpos + (video.playing ? since : 0))) > .7;
@@ -151,6 +160,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
     try {
       state = parseState(await win.run('state', [watchedProcesses(store.data.buttons).join('|'), ...(ext().youtube ? ['1'] : [])])); state.at = Date.now();
       if (!ext().spotify) state.media = null;
+      if (state.media) { const m = state.media; if (!m.at || Math.abs(m.at - state.at) > 5000) m.at = state.at; m.pos = clock.read(m); if (clock.jumped) checkAt = Date.now() + 1200; }
       if (ext().spotify) spotify.follow(state.media).catch(() => {});
       const key = state.media ? `${state.media.title}|${state.media.artist}` : '';
       if (key !== art.key) { songAt = Date.now(); art = { ...art, key }; if (key) loadArt(key); else art = { key: '', buf: null, tag: '' }; }
@@ -194,10 +204,13 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
       const wait = songAt + 1800 - Date.now(); if (wait > 0) { await new Promise((r) => setTimeout(r, wait)); await refresh(); }
       const s = state?.media; if (!s?.title) return send(ws, { t: 'lyrics', key: '', none: true });
       const key = `${s.title}|${s.artist}`;
-      const song = { title: s.title, artist: s.artist ?? '', album: s.album ?? '', dur: s.dur ?? 0 };
-      try { const r = await lyrics.find(song, m.again === true); if (!r) noteMissing(song); send(ws, { t: 'lyrics', key, ...(r ?? { none: true }) }); }
+      const song = { title: s.title, artist: s.artist ?? '', album: s.album ?? '', dur: s.dur ?? 0, ...(spotify.now?.key === key && spotify.now.isrc && { isrc: spotify.now.isrc }) };
+      try { const r = await lyrics.find(song, m.again === true); if (!r) noteMissing(song); else if (r.synced) noteTiming(`${song.title} | paroles ${r.level === 'word' ? 'mot par mot' : 'ligne par ligne'} | ${r.from || 'lrclib'} | versions d'accord ${r.votes ?? 0} | calage ${lyrics.shiftOf(song, r.lines)} s`); send(ws, { t: 'lyrics', key, ...(r ?? { none: true }), shift: r?.synced ? lyrics.shiftOf(song, r.lines) : 0 }); }
       catch (e) { send(ws, { t: 'lyrics', key, error: e.message }); }
     },
+    sing: (m, ws) => { ws.sing = !!m.on; if (ws.sing) checkAt = Math.min(checkAt, Date.now() + 800); },
+    clock: (m, ws) => send(ws, { t: 'clock', a: num(m.a, 0, 1e15), b: Date.now() }),
+    calage: (m) => { const s = state?.media; if (!s?.title || m.key !== `${s.title}|${s.artist}`) return; lyrics.setShift({ title: s.title, artist: s.artist ?? '' }, num(m.v, -20, 20), num(m.ref, 0, 86400)); all({ t: 'calage', key: m.key, v: +Number(m.v).toFixed(2) }); },
     // Écrans des extensions
     // Table de sons : le téléphone ne donne que l'identifiant d'un son déjà choisi sur le PC
     pad: (m) => { needs('sounds'); const s = store.data.sounds.find((x) => x.id === m.id); if (!s) throw new Error("Ce son n'existe plus"); return perform(cleanAction({ type: 'sound', file: s.file, name: s.name, volume: s.volume }), ctx); },
@@ -248,6 +261,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
 
   // Personne ne regarde de près (éditeur seul, ou rien ne joue depuis une minute) : une lecture sur deux suffit
   let turn = 0, touched = Date.now();
+  const quick = setInterval(() => { if (singing()) { refresh(); checkSong(); } }, Math.min(500, pollMs));
   const poll = setInterval(() => { const phone = [...wss.clients].some((w) => !w.local), calm = Date.now() - touched > 60000 && !state?.media?.playing && !state?.video?.playing; if ((!phone || calm) && turn++ % 2) return; refresh(); }, pollMs);
   const beat = setInterval(() => wss.clients.forEach((ws) => { if (!ws.alive) return ws.terminate(); ws.alive = false; ws.ping(); }), 15000);
 
@@ -530,7 +544,7 @@ export function createDeck({ english = false, dataDir = path.join(ROOT, 'data'),
     if (req.url !== '/ws' || !sameOrigin(req) || !device) { socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); return socket.destroy(); }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req, device));
   });
-  const close = () => { clearInterval(poll); clearInterval(load); clearInterval(updates); gpu.stop(); timers.forEach((t) => clearTimeout(t.handle)); discord.stop(); obs.stop(); twitch.want(false); kick.want(false); player?.close?.(); clearTimeout(voiceTimer); clearInterval(beat); wss.clients.forEach((w) => w.terminate()); win.stop?.(); slowWin.stop?.(); server.close(); server.closeAllConnections?.(); };
+  const close = () => { clearInterval(poll); clearInterval(quick); clearInterval(load); clearInterval(updates); gpu.stop(); timers.forEach((t) => clearTimeout(t.handle)); discord.stop(); obs.stop(); twitch.want(false); kick.want(false); player?.close?.(); clearTimeout(voiceTimer); clearInterval(beat); wss.clients.forEach((w) => w.terminate()); win.stop?.(); slowWin.stop?.(); server.close(); server.closeAllConnections?.(); };
   return { server, store, close, win, discord, obs, spotify, twitch, kick, findLogos, refresh };
 }
 

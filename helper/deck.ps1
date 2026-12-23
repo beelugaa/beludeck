@@ -69,7 +69,8 @@ function Get-Position($session, $playing) {
   $p = $t.Position.TotalSeconds
   if ($playing -and $t.LastUpdatedTime.Year -gt 2000) { $p += ([DateTimeOffset]::Now - $t.LastUpdatedTime).TotalSeconds }
   $end = $t.EndTime.TotalSeconds
-  return @([Math]::Max(0, [Math]::Min($p, $end)), $end)
+  $upd = 0; if ($t.LastUpdatedTime.Year -gt 2000) { $upd = $t.LastUpdatedTime.ToUnixTimeMilliseconds() }
+  return @([Math]::Max(0, [Math]::Min($p, $end)), $end, [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(), $upd)
 }
 
 function Get-MediaState($s) {
@@ -78,7 +79,7 @@ function Get-MediaState($s) {
   $playing = "$($info.PlaybackStatus)" -eq 'Playing'
   $m = Get-MediaProperties $s
   $pos = Get-Position $s $playing
-  return (@{ playing = $playing; title = "$($m.Title)"; artist = "$($m.Artist)"; album = "$($m.AlbumTitle)"; pos = [Math]::Round($pos[0], 2); dur = [Math]::Round($pos[1], 1); app = "$($s.SourceAppUserModelId)"
+  return (@{ playing = $playing; title = "$($m.Title)"; artist = "$($m.Artist)"; album = "$($m.AlbumTitle)"; pos = [Math]::Round($pos[0], 2); at = $pos[2]; upd = $pos[3]; dur = [Math]::Round($pos[1], 1); app = "$($s.SourceAppUserModelId)"
     shuffle = [bool]$info.IsShuffleActive; repeat = "$($info.AutoRepeatMode)" } | ConvertTo-Json -Compress)
 }
 
