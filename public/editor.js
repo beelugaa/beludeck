@@ -213,7 +213,7 @@ function frame() {
     };
     g.onkeydown = (e) => { if (e.key === 'Enter') setLook({ [key]: cfg.look[key] === 'top' ? 'bottom' : 'top' }); };
   }
-  $('shape').textContent = `${d0 === MODEL ? '' : `${who.name || d0.name}, `}${cols} par ligne`; $('tidy').hidden = !seen().some((b) => b.pos?.[cols]);
+  $('shape').textContent = `${cols} par ligne`; $('tidy').hidden = !seen().some((b) => b.pos?.[cols]);
   const d = device();
   $('screens').replaceChildren(...(screens.length > 1 ? [segments(screens.map((x) => [x.id, x.name]), d.id, (v) => { shown_ = v; side = null; drawBoard(); })] : []),
     ...(d.other ? [segments([[false, 'Vertical'], [true, 'Horizontal']], wideOne(s), (v) => { side = v; drawBoard(); })] : []),
@@ -225,7 +225,13 @@ function gotScreens(m) {
   screens = [...last.values()];
   if (m.changed) side = null;
   if (m.changed && screens.some((x) => x.id === m.changed)) shown_ = m.changed; // on suit l'appareil qu'on a en main
-  if (!dragId) drawBoard();
+  drawLink(); if (!dragId) drawBoard();
+}
+// En haut à droite : l'appareil relié, ou l'invitation à en connecter un
+function drawLink() {
+  const x = [...screens].sort((a, b) => b.online - a.online || String(b.seen).localeCompare(String(a.seen)))[0], b = $('link'); b.classList.toggle('known', !!x); b.classList.toggle('on', !!x?.online);
+  if (!x) { b.title = ''; return b.replaceChildren('Connecter un appareil'); }
+  b.title = nameOf(x); b.replaceChildren(h('i'), glyph(/ipad|tab/.test(x.kind) || (x.kind === 'other' && Math.min(x.w, x.h) >= 600) ? 'tablet' : 'smartphone'), h('b', { textContent: describe(x).name || x.name }), ...(x.online ? [] : ['hors ligne']));
 }
 new ResizeObserver(() => { if (cfg && !dragId) drawBoard(); }).observe($('room'));
 
@@ -703,7 +709,7 @@ async function drawDevices() {
     $('via').textContent = via === 'ip' ? 'Revenir au nom du PC' : "Ça ne s'ouvre pas ? Utiliser l'adresse IP";
     if (shown !== url) { shown = url; $('qr').innerHTML = url ? (await api('GET', `qr?via=${via}`)).svg : ''; }
     const others = d.devices.filter((x) => !x.pc);
-    $('devices').replaceChildren(...(others.length ? others.map((x) => h('li', {}, h('span', { textContent: nameOf(x) }), h('button', { type: 'button', className: 'plain danger', textContent: 'Déconnecter', onclick: () => api('DELETE', `device?id=${x.id}`).then(drawDevices) }))) : [h('li', { textContent: 'Aucun appareil pour le moment.' })]));
+    $('devices').replaceChildren(...(others.length ? others.map((x) => h('li', {}, h('span', { textContent: nameOf(x) }), h('button', { type: 'button', className: 'plain danger', textContent: 'Déconnecter', onclick: () => api('DELETE', `device?id=${x.id}`).then(() => { screens = screens.filter((y) => y.id !== x.id); drawLink(); return drawDevices(); }) }))) : [h('li', { textContent: 'Aucun appareil pour le moment.' })]));
   } catch (e) { $('addr').textContent = e.message; }
 }
 $('via').onclick = () => { via = via === 'ip' ? 'stable' : 'ip'; drawDevices(); };
