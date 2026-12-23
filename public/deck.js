@@ -1,7 +1,7 @@
 import { keycap, setLight, glyph, tick, clockText, dress, segments, LOOKS, SIZES } from './keycap.js';
 import { layout, settle, keepPlaces, resize, setCells, ruler, stepOf, barOf, barSizes, isPage, keys, pages, turnTo, withBack } from './layout.js';
 import { cover, fillNow, progress, position as positionOf, isWide, fond } from './parts.js';
-import { EN } from './i18n.js';
+import { EN, tr } from './i18n.js';
 import { timing, joined, fillIn } from './karaoke.js';
 import { askLogin, logout, forgetIfAsked, standalone } from './login.js';
 import { makeHub } from './hub.js';
@@ -189,8 +189,15 @@ function choose(uri) { navigator.vibrate?.(12); choice = { uri }; $('choose').sh
 function askChoice() { choice.scope = false; $('choose').querySelector('.list').replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Chargement…' })); send({ t: 'mylists' }); }
 function drawChoice(m) {
   if (!choice || !$('choose').open) return; choice.scope = !!m.scope; const list = $('choose').querySelector('.list'), p = document.createElement('p');
-  if (m.error || !m.list.length) { p.textContent = m.error || "Tu n'as pas encore de playlist à toi."; list.replaceChildren(p); if (m.scope) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wide strong'; b.textContent = 'Autoriser sur le PC'; b.onclick = () => send({ t: 'spotifyok' }); list.append(b); } return; }
-  list.replaceChildren(...m.list.map((x) => { const b = document.createElement('button'), c = document.createElement('span'), w = document.createElement('b'); b.type = 'button'; b.className = 'pickone'; if (x.img) { const i = document.createElement('img'); i.src = x.img; i.alt = ''; i.referrerPolicy = 'no-referrer'; c.append(i); } else icon(c, 'music'); w.textContent = x.title; b.append(c, w); b.onclick = () => { navigator.vibrate?.(12); send({ t: 'addto', list: x.uri, uri: choice.uri }); hub.forget(x.uri); $('choose').close(); }; return b; }));
+  if (m.error) { p.textContent = m.error; list.replaceChildren(p); if (m.scope) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wide strong'; b.textContent = 'Autoriser sur le PC'; b.onclick = () => send({ t: 'spotifyok' }); list.append(b); } return; }
+  const row = (title, img, name, run) => { const b = document.createElement('button'), c = document.createElement('span'), w = document.createElement('b'); b.type = 'button'; b.className = 'pickone'; if (img) { const i = document.createElement('img'); i.src = img; i.alt = ''; i.referrerPolicy = 'no-referrer'; c.append(i); } else icon(c, name); w.textContent = title; b.append(c, w); b.onclick = () => { navigator.vibrate?.(12); run(b); }; return b; };
+  const add = (what) => { send({ t: 'addto', ...what, uri: choice.uri }); $('choose').close(); };
+  // Créer une playlist : proposé en premier, et directement ouvert quand on n'en a aucune
+  const form = document.createElement('form'), input = document.createElement('input'), go = document.createElement('button'); form.className = 'newlist'; input.value = tr('Ma playlist'); input.maxLength = 100; input.setAttribute('aria-label', 'Nom de la playlist'); input.placeholder = 'Nom de la playlist'; input.autocomplete = 'off'; input.enterKeyHint = 'done'; go.className = 'wide strong'; go.textContent = 'Créer et ajouter'; form.append(input, go);
+  form.onsubmit = (e) => { e.preventDefault(); if (!input.value.trim()) return input.focus(); add({ name: input.value }); };
+  if (!m.list.length) { p.textContent = "Tu n'as pas encore de playlist. Crée la première :"; return list.replaceChildren(p, form); }
+  const fresh = row(tr('Nouvelle playlist'), '', 'plus', (b) => { b.replaceWith(form); input.focus(); input.select(); });
+  list.replaceChildren(fresh, ...m.list.map((x) => row(x.title, x.img, 'music', () => { hub.forget(x.uri); add({ list: x.uri }); })));
 }
 $('choose').addEventListener('close', () => { choice = null; });
 /* ---------- Notifications Discord ---------- */
@@ -296,7 +303,7 @@ function wantLyrics(again) {
 }
 function gotLyrics(m) {
   if (m.key !== songKey()) return;
-  song = { key: m.key, lines: m.lines ?? [], synced: !!m.synced }; line = -1; freeUntil = 0;
+  song = { key: m.key, lines: m.lines ?? [], synced: !!m.synced }; line = tail = -1; freeUntil = 0;
   if (m.error) return note(m.error, true);
   if (m.instrumental) return note('Morceau instrumental, pas de paroles.');
   if (m.none || !song.lines.length) return note("Aucun service n'a les paroles de ce titre. Tu peux les coller sur le PC, dans Paramètres.", true);
@@ -320,7 +327,10 @@ function followLyrics(force) {
   if (!player.open || !prefs.lyrics || !song.synced || !st.media) return;
   const p = position() + .15; let i = -1; while (i + 1 < song.lines.length && song.lines[i + 1].t <= p) i++;
   const back = freeUntil && Date.now() > freeUntil; if (i === line && !force && !back) return;
-  if (i !== line) { roll.querySelector('.on')?.classList.remove('on'); line = i; const all = roll.children; for (let k = 0; k < all.length; k++) all[k].classList.toggle('past', k < i); }
+  if (i !== line) {
+    // Le dernier mot est encore chanté quand la phrase suivante arrive : l'ancienne phrase reste allumée jusqu'au bout
+    const old = line, ends = song.lines[old]?.text && song.lines[old].words ? song.lines[old].words_.at(-1).b : 0; endTail(); roll.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); if (i === old + 1 && ends > position()) { tail = old; roll.children[old].classList.add('on'); } line = i; const all = roll.children; for (let k = 0; k < all.length; k++) all[k].classList.toggle('past', k < i);
+  }
   const x = roll.children[Math.max(0, i)]; if (i >= 0) x.classList.add('on');
   if (Date.now() < freeUntil) return; freeUntil = 0;
   roll.scrollTo({ top: x.offsetTop - roll.clientHeight * .36 + x.offsetHeight / 2, behavior: force === true ? 'auto' : 'smooth' });
@@ -328,14 +338,19 @@ function followLyrics(force) {
 // La ligne en cours se remplit mot par mot, à chaque image
 let singing = 0, looked = 0;
 const wakeSing = () => { singing ||= requestAnimationFrame(sing); };
+let tail = -1; const endTail = () => { if (tail >= 0) roll.children[tail]?.classList.remove('on'); tail = -1; };
 function sing(ms) {
   singing = 0; if (!player.open || !prefs.lyrics) return tellSing(false); wakeSing(); tellSing(true); // écran fermé : plus rien ne tourne
   if (ms - looked > 90) { looked = ms; followLyrics(); }
   if (!song.synced || line < 0 || !st.media) return;
   const p = position(), l = song.lines[line], kids = roll.children[line].children;
+  if (tail >= 0) { const o = song.lines[tail]; if (!o || p > o.words_.at(-1).b + .15) endTail(); else light(o, roll.children[tail].children, p); }
   if (!l.text) { const w = l.words_[0], r = (p - w.a) / (w.b - w.a) * 3; for (let k = 0; k < 3; k++) kids[k].style.setProperty('--p', Math.max(0, Math.min(1, r - k)).toFixed(3)); return; }
   // Sans le temps exact de chaque mot, toute la ligne s'allume : un remplissage inventé serait en avance ou en retard sur la voix
   if (!l.words) { roll.children[line].classList.add('whole'); for (const n of kids) if (n.v !== 1) { n.v = 1; n.style.setProperty('--p', 1); } return; }
+  light(l, kids, p);
+}
+function light(l, kids, p) {
   l.words_.forEach((w, k) => {
     const e = kids[k], v = Math.max(0, Math.min(1, (p - w.a) / (w.b - w.a))), now = v > 0 && v < 1; if (e.v !== v) { e.v = v; e.style.setProperty('--p', v.toFixed(3)); }
     if (e.now !== now) { e.now = now; e.classList.toggle('now-w', now); e.classList.toggle('held', now && w.b - w.a > .9); }
